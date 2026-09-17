@@ -1,20 +1,25 @@
 {
     "$schema": "https://schemas.wp.org/trunk/block.json",
-    "apiVersion": 2,
+    "apiVersion": 3,
     "name": "sign-up-sheets/sheet",
-    "version": "2.2.11",
+    "version": "2.3.0",
     "title": "Sign-up Sheets",
     "category": "widgets",
     "icon": "clipboard",
     "description": "Sign-up Sheets listing or individual sheet",
+    "keywords": ["signup", "sign up", "volunteer", "sheet", "form", "registration", "fdsus"],
     "supports": {
         "html": false
     },
-    "textdomain": "fdsus",
+    "textdomain": "sign-up-sheets",
     "editorScript": "file:./index.js",
     "editorStyle": "file:./index.css",
     "style": "file:./style-index.css",
     "attributes": {
+        "mode": {
+            "type": "string",
+            "default": ""
+        },
         "id": {
             "type": "string"
         },
@@ -30,6 +35,8 @@
         }
     },
     "example": {
-        "attributes": {}
+        "attributes": {
+            "listTitle": "Current Sign-up Sheets"
+        }
     }
 }

@@ -1,11 +1,14 @@
 <?php
+
 /**
  * Capabilities Model
  */
 
 namespace FDSUS\Model;
 
-if (!defined('ABSPATH')) exit; // Exit if accessed directly
+if (!defined('ABSPATH')) {
+    exit; // Exit if accessed directly
+}
 
 class Capabilities
 {
@@ -84,7 +87,7 @@ class Capabilities
      */
     protected function filterByRequestedCaps($caps, $requestedCaps)
     {
-        if (empty($requestedCaps)){
+        if (empty($requestedCaps)) {
             return $caps;
         }
         return array_intersect_key($caps, array_fill_keys($requestedCaps, null));

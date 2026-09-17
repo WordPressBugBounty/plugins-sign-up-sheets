@@ -1,22 +1,29 @@
 <?php
+
 /**
  * Signup Collection
  */
 
 namespace FDSUS\Model;
 
-if (!defined('ABSPATH')) exit; // Exit if accessed directly
+if (!defined('ABSPATH')) {
+    exit; // Exit if accessed directly
+}
 
 use FDSUS\Id;
 use FDSUS\Model\Signup as SignupModel;
 use FDSUS\Model\Task as TaskModel;
-use WP_Query;
 use WP_Post;
+use WP_Query;
 
 if (Id::isPro() && class_exists('FDSUSPRO\Model\Pro\SignupCollection')) {
-    class SignupCollectionParent extends \FDSUSPRO\Model\Pro\SignupCollection {}
+    class SignupCollectionParent extends \FDSUSPRO\Model\Pro\SignupCollection
+    {
+    }
 } else {
-    class SignupCollectionParent extends Base {}
+    class SignupCollectionParent extends Base
+    {
+    }
 }
 
 class SignupCollection extends SignupCollectionParent
@@ -33,12 +40,11 @@ class SignupCollection extends SignupCollectionParent
     /**
      * Constructor
      *
-     * @param TaskModel|int   $task
-     * @param array $args for get_posts()
+     * @param TaskModel|int|null $task
      *
      * @return self
      */
-    public function __construct($task = null, $args = array())
+    public function __construct($task = null)
     {
         if (!empty($task) && $task instanceof TaskModel) {
             $this->task = $task;
@@ -61,7 +67,7 @@ class SignupCollection extends SignupCollectionParent
         if (!empty($task) && $task instanceof TaskModel) {
             $this->task = $task;
         }
-        $this->query = new WP_Query;
+        $this->query = new WP_Query();
         $this->posts = $this->query->query($args);
         $this->convertToCustomObjects();
     }
@@ -99,6 +105,43 @@ class SignupCollection extends SignupCollectionParent
     }
 
     /**
+     * Get all signups for a set of tasks in a single query.
+     *
+     * Use this instead of calling getByTask() once per task in a loop when
+     * you need signups across several tasks (e.g. cascading a sheet
+     * deletion) - one query for N tasks instead of N queries.
+     *
+     * @param array $tasks TaskModel[]|int[]
+     * @param array $args  for get_posts()
+     *
+     * @return SignupModel[]
+     */
+    public function getByTasks($tasks = array(), $args = array())
+    {
+        $taskIds = array_filter(array_map(function ($task) {
+            return ($task instanceof TaskModel) ? $task->ID : (int)$task;
+        }, (array)$tasks));
+
+        if (empty($taskIds)) {
+            return array();
+        }
+
+        $defaults = array(
+            'posts_per_page'   => -1,
+            'post_type'        => SignupModel::POST_TYPE,
+            'post_parent__in'  => $taskIds,
+            'post_status'      => 'publish',
+            'suppress_filters' => true,
+            'orderby'          => 'date, ID',
+            'order'            => 'ASC',
+        );
+        $args = wp_parse_args($args, $defaults);
+        $this->init($args);
+
+        return $this->posts;
+    }
+
+    /**
      * Get by task id
      *
      * @param string $email
@@ -122,7 +165,7 @@ class SignupCollection extends SignupCollectionParent
             'meta_query' => array(
                 array(
                     'key'     => 'dlssus_email',
-                    'value'   => $email
+                    'value'   => $email,
                 ),
             ),
         );
@@ -150,12 +193,11 @@ class SignupCollection extends SignupCollectionParent
                 array(
                     'key'     => 'dlssus_user_id',
                     'value'   => (int)$userId,
-                    'compare' => '='
-                )
-
+                    'compare' => '=',
+                ),
             ),
         );
-        $query = new WP_Query;
+        $query = new WP_Query();
         $this->posts = $query->query($args);
         $this->convertToCustomObjects();
 

@@ -2,7 +2,9 @@
 
 namespace FDSUS;
 
-if (!defined('ABSPATH')) exit; // Exit if accessed directly
+if (!defined('ABSPATH')) {
+    exit; // Exit if accessed directly
+}
 
 use function is_plugin_active;
 
@@ -10,27 +12,21 @@ if (!function_exists('is_plugin_active')) {
     require_once(ABSPATH . 'wp-admin/includes/plugin.php');
 }
 
-if (!class_exists('\\' . __NAMESPACE__ . '\Id')):
+if (!class_exists('\\' . __NAMESPACE__ . '\Id')) :
 
     class Id
     {
-        const PREFIX = 'dlssus';
-        const NAME = 'Sign-up Sheets - WordPress Plugin';
-        const AUTHOR = 'Fetch Designs';
-        const URL = 'https://www.fetchdesigns.com';
-        const DEBUG = false; // log detailed debug info to logs
-        const DEBUG_DISPLAY = false; // display detailed debug info on screen
-        const IS_LOCAL = false;
+        public const PREFIX = 'dlssus';
+        public const NAME = 'Sign-up Sheets - WordPress Plugin';
+        public const AUTHOR = 'Fetch Designs';
+        public const URL = 'https://www.fetchdesigns.com';
+        public const DEBUG_DISPLAY = false; // display detailed debug info on screen
+        public const IS_LOCAL = false;
         // TODO update basename constants to use private visibility to prevent direct usage, but requires php 7.1+ so only do in larger version update
         /** @var string Fallback free basename. Don't use directly, instead use IdPro::getPluginBasename($type) */
-        const FREE_PLUGIN_BASENAME = 'sign-up-sheets/sign-up-sheets.php';
+        public const FREE_PLUGIN_BASENAME = 'sign-up-sheets/sign-up-sheets.php';
         /** @var string Fallback pro basename. Don't use directly, instead use IdPro::getPluginBasename($type) */
-        const PRO_PLUGIN_BASENAME = 'sign-up-sheets-pro/sign-up-sheets.php';
-
-        /**
-         * @var int
-         */
-        public static $lastMemory = 0;
+        public const PRO_PLUGIN_BASENAME = 'sign-up-sheets-pro/sign-up-sheets.php';
 
         /**
          * Get version from main PHP file `Version:` comment header
@@ -58,6 +54,29 @@ if (!class_exists('\\' . __NAMESPACE__ . '\Id')):
         }
 
         /**
+         * Cache-busting version for a bundled asset, based on its filemtime instead of a hardcoded
+         * plugin version that only changes on release (which leaves stale assets cached in dev).
+         *
+         * @param string      $relativePath Path under $basePath, e.g. 'js/admin.js'
+         * @param string|null $fallback     Used if the file can't be found; defaults to Id::version()
+         * @param string|null $basePath     Plugin root to resolve $relativePath against;
+         *                                  defaults to this (free) plugin's root, but Pro passes
+         *                                  its own root via IdPro::assetVersion() so both plugins
+         *                                  share this one filemtime implementation
+         *
+         * @return string
+         */
+        public static function assetVersion(string $relativePath, $fallback = null, $basePath = null)
+        {
+            $root = $basePath !== null ? rtrim($basePath, '/\\') . DIRECTORY_SEPARATOR : self::getPluginPath();
+            $path = $root . ltrim($relativePath, '/\\');
+            if (file_exists($path)) {
+                return (string) filemtime($path);
+            }
+            return $fallback !== null ? $fallback : self::version();
+        }
+
+        /**
          * Log
          *
          * @param string      $msg
@@ -66,15 +85,7 @@ if (!class_exists('\\' . __NAMESPACE__ . '\Id')):
          */
         public static function log($msg, $filename = null, $emailSubject = '')
         {
-            if (!is_null($filename)) {
-                $filename = '-' . $filename;
-            }
-
-            if (self::DEBUG) {
-                $currentMemory = memory_get_usage();
-                $msg .= ' [current memory: ' . $currentMemory . ' - diff: ' . ($currentMemory - self::$lastMemory) . ']';
-                self::$lastMemory = $currentMemory;
-            }
+            $tag = self::PREFIX . (!is_null($filename) ? '-' . $filename : '');
 
             if (!empty($emailSubject)) {
                 $msg .= PHP_EOL .
@@ -83,11 +94,7 @@ if (!class_exists('\\' . __NAMESPACE__ . '\Id')):
                     "Browser Data: " . $_SERVER['HTTP_USER_AGENT'];
             }
 
-            error_log(
-                date("Y-m-d H:i:s") . " - $msg" . PHP_EOL,
-                3,
-                WP_CONTENT_DIR . DIRECTORY_SEPARATOR . self::PREFIX . $filename . '.log'
-            );
+            error_log('[' . $tag . '] ' . date('Y-m-d H:i:s') . " - $msg");
 
             if (!empty($emailSubject)) {
                 wp_mail(
@@ -107,7 +114,7 @@ if (!class_exists('\\' . __NAMESPACE__ . '\Id')):
          */
         public static function debug($msg, $filename = null, $emailSubject = '')
         {
-            if (!self::DEBUG) {
+            if (!(defined('WP_DEBUG') && WP_DEBUG)) {
                 return;
             }
 

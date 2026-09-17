@@ -1,11 +1,14 @@
 <?php
+
 /**
  * Base class for all controllers
  */
 
 namespace FDSUS\Controller;
 
-if (!defined('ABSPATH')) exit; // Exit if accessed directly
+if (!defined('ABSPATH')) {
+    exit; // Exit if accessed directly
+}
 
 use FDSUS\Id;
 
@@ -103,9 +106,15 @@ class Base
             return false;
         }
 
+        // Normalize backslashes to forward slashes before parsing: browsers
+        // treat a leading "/\" (or double-encoded equivalent) as a
+        // scheme-relative URL pointing off-site, but parse_url() sees it as
+        // a path-only value and lets it through unless we normalize first.
+        $redirect = str_replace('\\', '/', $redirect);
         $parsedRedirect = parse_url($redirect);
 
-        if (empty($parsedRedirect)
+        if (
+            empty($parsedRedirect)
             || !is_array($parsedRedirect)
             || isset($parsedRedirect['scheme'])
             || isset($parsedRedirect['host'])

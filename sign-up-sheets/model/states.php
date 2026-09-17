@@ -1,11 +1,14 @@
 <?php
+
 /**
  * States Model
  */
 
 namespace FDSUS\Model;
 
-if (!defined('ABSPATH')) exit; // Exit if accessed directly
+if (!defined('ABSPATH')) {
+    exit; // Exit if accessed directly
+}
 
 class States
 {
@@ -79,15 +82,15 @@ class States
             'WA' => "Washington",
             'WV' => "West Virginia",
             'WI' => "Wisconsin",
-            'WY' => "Wyoming"
+            'WY' => "Wyoming",
         );
 
         /**
          * Filter for states dropdown array
          *
-         * @param string $sql
+         * @param array<string, string> $states
          *
-         * @return string
+         * @return array<string, string>
          *
          * @api
          * @since 2.2

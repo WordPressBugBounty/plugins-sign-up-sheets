@@ -1,15 +1,19 @@
 <?php
+
 /**
  * Template Tags
  */
 
-if (!defined('ABSPATH')) exit; // Exit if accessed directly
+if (!defined('ABSPATH')) {
+    exit; // Exit if accessed directly
+}
 
-use FDSUS\Id;
 use FDSUS\Controller\Base as BaseController;
 use FDSUS\Controller\TaskTable as TaskTableController;
-use FDSUS\Model\Settings;
+use FDSUS\Id;
+use FDSUS\Lib\Dls\Notice;
 use FDSUS\Model\Base as BaseModel;
+use FDSUS\Model\Settings;
 use FDSUS\Model\Sheet as SheetModel;
 use FDSUS\Model\Task as TaskModel;
 
@@ -63,6 +67,37 @@ if (!function_exists('dlssus_get_template_part')) {
     }
 }
 
+if (!function_exists('fdsus_notice')) {
+    /**
+     * Markup for a single, immediate notice using the plugin's standard
+     * notice styling (same classes/icons as Notice::add()/display()).
+     *
+     * Prefer this over calling Notice::add() directly in a template: add()
+     * queues a notice for the_content/admin_notices to flush later, which
+     * doesn't fit a template that renders once and the request ends right
+     * after (e.g. a standalone confirmation/error page).
+     *
+     * @since 2.4.0
+     *
+     * @param string $type    'error' | 'warn' | 'info' | 'success'
+     * @param string $message already-escaped message HTML
+     * @param bool   $echo    true to echo or false to return
+     *
+     * @return string|void Returns markup if $echo is false, otherwise outputs directly
+     */
+    function fdsus_notice($type, $message, $echo = true)
+    {
+        $markup = Notice::renderMarkup($type, $message);
+
+        if ($echo) {
+            echo $markup;
+            return;
+        }
+
+        return $markup;
+    }
+}
+
 if (!function_exists('dlssus_has_sheet_date')) {
     /**
      * Does sheet have a sheet date set?
@@ -97,7 +132,8 @@ if (!function_exists('dlssus_field')) {
 
         $value = get_post_meta(
             $post->ID,
-            Id::PREFIX . '_' . $slug, true
+            Id::PREFIX . '_' . $slug,
+            true
         );
 
         if (
@@ -139,7 +175,9 @@ if (!function_exists('fdsus_the_signup_form_response')) {
      */
     function fdsus_the_signup_form_response($sheetId = null)
     {
-        echo apply_filters(Id::PREFIX . '_notices', null);
+        // Use Notice's own allow-list (not wp_kses_post()'s stricter 'post' context)
+        // so confirmation forms like the double-signup prompt survive sanitization.
+        echo wp_kses(apply_filters(Id::PREFIX . '_notices', null), Notice::allowedNoticeHtml());
     }
 }
 
@@ -210,7 +248,7 @@ if (!function_exists('fdsus_h1_class')) {
      * @param string|string[] $class Space-separated string or array of class names to add to the class list.
      * @param bool $echo true to echo or false to return
      *
-     * @return
+     * @return string|void Returns class string if $echo is false, otherwise outputs directly
      */
     function fdsus_h1_class($class = '', $echo = true)
     {
@@ -270,7 +308,7 @@ if (!function_exists('fdsus_current_url')) {
      */
     function fdsus_current_url()
     {
-        $baseModel = new BaseModel;
+        $baseModel = new BaseModel();
 
         return $baseModel->getCurrentUrl();
     }
@@ -441,7 +479,7 @@ if (!function_exists('fdsus_signup_form_button_attributes')) {
             return $defaultReturn;
         }
 
-        switch(Settings::getRecaptchaVersion()) {
+        switch (Settings::getRecaptchaVersion()) {
             case 'v2-invisible':
                 return 'class="button-primary wp-block-button__link wp-element-button g-recaptcha"
                     data-callback="fdsusSignupFormSubmit"

@@ -1,13 +1,16 @@
 <?php
+
 /**
  * [user_sign_ups] Shortcode Controller
  *
  * @since 2.2.11
  */
 
-namespace FDSUS\controller\scode;
+namespace FDSUS\Controller\Scode;
 
-if (!defined('ABSPATH')) exit; // Exit if accessed directly
+if (!defined('ABSPATH')) {
+    exit; // Exit if accessed directly
+}
 
 use FDSUS\Controller\Base;
 use FDSUS\Controller\Pro\Scode\TaskModel;
@@ -29,7 +32,7 @@ class UserSignUps extends Base
     /**
      * Enqueue plugin css and js files
      */
-    function addCssAndJsToSignUp()
+    public function addCssAndJsToSignUp()
     {
         wp_enqueue_script('jquery');
         wp_enqueue_style(Id::PREFIX . '-style');
@@ -55,23 +58,25 @@ class UserSignUps extends Base
          */
         $atts = apply_filters('fdsus_scode_user_sign_ups_attributes', $atts);
 
-        /**
-         * @var string $status
-         */
         extract(
             shortcode_atts(
                 array(
-                    'status' => 'active' // 'active', 'expired', or 'all'
-                ), $atts
+                    'status' => 'active', // 'active', 'expired', or 'all'
+                ),
+                $atts
             )
         );
+
+        /** @var string $status - 'active', 'expired', or 'all' */
 
         $this->addCssAndJsToSignUp();
 
         $user = wp_get_current_user();
         if (!$user->exists()) {
             Notice::add('info', esc_html__('You must be logged in to view your sign-ups.', 'sign-up-sheets'), true);
-            return apply_filters(Id::PREFIX . '_notices', null);
+            // Use Notice's own allow-list (not wp_kses_post()'s stricter 'post'
+            // context) so confirmation forms survive sanitization.
+            return wp_kses(apply_filters(Id::PREFIX . '_notices', null), Notice::allowedNoticeHtml());
         }
 
         /** @var SheetModel[]|false $signups */
@@ -80,10 +85,10 @@ class UserSignUps extends Base
         /**
          * Filter for signup collection
          *
-         * @param SignupModel $signups
-         * @param array       $atts shortcode attributes
+         * @param SignupModel[]|false $signups
+         * @param array               $atts shortcode attributes
          *
-         * @return SignupModel[]
+         * @return SignupModel[]|false
          * @since 2.2.11
          */
         $signups = apply_filters('fdsus_scode_user_sign_ups_collection', $signups, $atts);
@@ -97,20 +102,22 @@ class UserSignUps extends Base
         $rows = array();
         foreach ($signups as $signup) {
             $task = $signup->getTask();
-            if (!$task->isValid() || $task->post_status !== 'publish'
-                || ($status === 'active' && $task->isExpired())
+            if (
+                !$task->isValid() || $task->post_status !== 'publish'
+                || ($status === 'active' && $task->isClosedForSignups())
             ) {
                 continue;
             }
 
             $sheet = $task->getSheet();
-            if (!$sheet->isValid() || $sheet->post_status !== 'publish'
-                || ($status === 'active' && $sheet->isExpired())
+            if (
+                !$sheet->isValid() || $sheet->post_status !== 'publish'
+                || ($status === 'active' && $sheet->isClosedForSignups())
             ) {
                 continue;
             }
 
-            if ($status === 'expired' && !$task->isExpired() && !$sheet->isExpired()) {
+            if ($status === 'expired' && !$task->isClosedForSignups() && !$sheet->isClosedForSignups()) {
                 continue;
             }
 

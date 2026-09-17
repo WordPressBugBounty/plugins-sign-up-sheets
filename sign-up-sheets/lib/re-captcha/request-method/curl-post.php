@@ -1,4 +1,5 @@
 <?php
+
 /**
  * This is a PHP library that handles calling reCAPTCHA.
  *
@@ -34,7 +35,9 @@
 
 namespace FDSUS\Lib\ReCaptcha\RequestMethod;
 
-if (!defined('ABSPATH')) exit; // Exit if accessed directly
+if (!defined('ABSPATH')) {
+    exit; // Exit if accessed directly
+}
 
 use FDSUS\Lib\ReCaptcha\ReCaptcha;
 use FDSUS\Lib\ReCaptcha\RequestMethod;
@@ -85,12 +88,12 @@ class CurlPost implements RequestMethod
             CURLOPT_POST => true,
             CURLOPT_POSTFIELDS => $params->toQueryString(),
             CURLOPT_HTTPHEADER => array(
-                'Content-Type: application/x-www-form-urlencoded'
+                'Content-Type: application/x-www-form-urlencoded',
             ),
             CURLINFO_HEADER_OUT => false,
             CURLOPT_HEADER => false,
             CURLOPT_RETURNTRANSFER => true,
-            CURLOPT_SSL_VERIFYPEER => true
+            CURLOPT_SSL_VERIFYPEER => true,
         );
         $this->curl->setoptArray($handle, $options);
 
@@ -101,6 +104,6 @@ class CurlPost implements RequestMethod
             return $response;
         }
 
-        return '{"success": false, "error-codes": ["'.ReCaptcha::E_CONNECTION_FAILED.'"]}';
+        return '{"success": false, "error-codes": ["' . ReCaptcha::E_CONNECTION_FAILED . '"]}';
     }
 }

@@ -1,4 +1,5 @@
 <?php
+
 /**
  * Content wrappers
  *
@@ -11,12 +12,13 @@
  * @version     1.0.0 (template file version)
  */
 
-if (!defined('ABSPATH')) exit; // Exit if accessed directly
+if (!defined('ABSPATH')) {
+    exit; // Exit if accessed directly
+}
 
 $template = strtolower(get_option('template'));
 
 switch ($template) {
-
     // WordPress Themes
     case 'twentyten':
         echo '<div id="container"><div id="content" role="main">';
@@ -46,10 +48,10 @@ switch ($template) {
         echo '<main id="site-content" role="main">';
         break;
 
-    // 3rd Party
+        // 3rd Party
     case 'divi':
         echo '<div id="main-content">';
-        if (!function_exists('et_builder_is_product_tour_enabled') || !et_builder_is_product_tour_enabled()):
+        if (!function_exists('et_builder_is_product_tour_enabled') || !et_builder_is_product_tour_enabled()) :
             echo '<div class="container"><div id="content-area" class="clearfix"><div id="left-area">';
         endif;
         break;
@@ -86,9 +88,8 @@ switch ($template) {
         <?php
         break;
 
-    // Default
+        // Default
     default:
         echo '<div id="primary" class="content-area"><main id="main" class="site-main" role="main">';
         break;
-
 }

@@ -1,19 +1,21 @@
 <?php
+
 /**
  * AJAX Class
  */
 
 namespace FDSUS\Controller;
 
-if (!defined('ABSPATH')) exit; // Exit if accessed directly
+if (!defined('ABSPATH')) {
+    exit; // Exit if accessed directly
+}
 
+use FDSUS\Controller\Migrate as Migrate;
 use FDSUS\Id;
 use FDSUS\Model\Data;
-use FDSUS\Controller\Migrate as Migrate;
 
 class Ajax
 {
-
     public $data;
 
     public function __construct()
@@ -38,7 +40,7 @@ class Ajax
         $out = array(
             'output' => null,
             'status' => null,
-            'percent_complete' => 0
+            'percent_complete' => 0,
         );
 
         // Set progress bar
@@ -56,7 +58,8 @@ class Ajax
         $migrate = new Migrate();
         $status = $migrate->getStatus();
         $out['status'] = $status['state'];
-        $restartButton = sprintf(' <a href="%s" class="button">%s</a>',
+        $restartButton = sprintf(
+            ' <a href="%s" class="button">%s</a>',
             esc_url(wp_nonce_url(
                 add_query_arg('migrate', 'rerun-2.1', $this->data->getSettingsUrl()),
                 'fdsus-migrate-rerun',
@@ -91,7 +94,9 @@ class Ajax
         }
 
         // WP 3.5+
-        if (function_exists('wp_send_json')) wp_send_json($out);
+        if (function_exists('wp_send_json')) {
+            wp_send_json($out);
+        }
 
         // WP < 3.5
         $this->_wp_send_json($out);
@@ -109,5 +114,4 @@ class Ajax
         echo json_encode($response);
         die;
     }
-
 }

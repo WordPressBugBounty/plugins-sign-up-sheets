@@ -1,18 +1,21 @@
 <?php
+
 /**
  * Setting: Sheet Order Model
  */
 
 namespace FDSUS\Model\Settings;
 
-if (!defined('ABSPATH')) exit; // Exit if accessed directly
+if (!defined('ABSPATH')) {
+    exit; // Exit if accessed directly
+}
 
 class SheetOrder
 {
     /** @var array  */
     protected $options = array();
 
-    /** @var  */
+    /** @var string */
     protected $value;
 
     /** @var string  */

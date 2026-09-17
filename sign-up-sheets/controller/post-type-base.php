@@ -1,17 +1,20 @@
 <?php
+
 /**
  * Base class for post type controllers
  */
 
 namespace FDSUS\Controller;
 
-if (!defined('ABSPATH')) exit; // Exit if accessed directly
+if (!defined('ABSPATH')) {
+    exit; // Exit if accessed directly
+}
 
 use FDSUS\Model\Capabilities;
 
 class PostTypeBase extends Base
 {
-    /** @var */
+    /** @var string */
     protected $baseSlug;
 
     /** @var bool */
@@ -170,5 +173,4 @@ class PostTypeBase extends Base
         // Add CPT to the list of post types WP will include when it queries based on the post name.
         $query->set('post_type', array('post', 'page', $this->baseSlug));
     }
-
 }

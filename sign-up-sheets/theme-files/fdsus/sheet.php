@@ -1,4 +1,5 @@
 <?php
+
 /**
  * Template for display the sign-up sheet
  *
@@ -11,14 +12,16 @@
  * @version     1.0.2 (template file version)
  */
 
-if (!defined('ABSPATH')) exit; // Exit if accessed directly
+if (!defined('ABSPATH')) {
+    exit; // Exit if accessed directly
+}
 
 /** @var array $args */
 ?>
 
 <?php the_title('<h2 class="entry-title">', '</h2>'); ?>
 
-<?php if ($args['show_backlink']): ?>
+<?php if ($args['show_backlink']) : ?>
     <p class="dls-sus-backlink">
         <a href="<?php echo esc_url(remove_query_arg(array('sheet_id', 'task_id'), $_SERVER['REQUEST_URI'])); ?>">
             <?php esc_attr_e('&laquo; View all', 'sign-up-sheets'); ?>
@@ -30,14 +33,12 @@ if (!defined('ABSPATH')) exit; // Exit if accessed directly
 
     <?php fdsus_the_signup_form_response(); ?>
 
-    <?php if (!empty($_GET['task_id'])): ?>
-
+    <?php if (!empty($args['authorized_task_ids'])) : ?>
         <?php echo do_shortcode(
-            '[sign_up_form task_ids=' . implode(',', array_map('intval', (array)$_GET['task_id'])) . ']'
+            '[sign_up_form task_ids=' . implode(',', array_map('intval', $args['authorized_task_ids'])) . ']'
         ); ?>
 
-    <?php else: ?>
-
+    <?php else : ?>
         <div class="dls-sus-sheet-details"><?php the_content(); ?></div>
 
     <?php endif; ?>

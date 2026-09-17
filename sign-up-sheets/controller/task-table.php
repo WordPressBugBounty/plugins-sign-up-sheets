@@ -1,18 +1,21 @@
 <?php
+
 /**
  * Tasks Table Controller
  */
 
 namespace FDSUS\Controller;
 
-if (!defined('ABSPATH')) exit; // Exit if accessed directly
+if (!defined('ABSPATH')) {
+    exit; // Exit if accessed directly
+}
 
 use FDSUS\Id;
 use FDSUS\Model\Capabilities;
-use FDSUS\Model\Sheet as SheetModel;
-use FDSUS\Model\Task as TaskModel;
-use FDSUS\Model\Signup as SignupModel;
 use FDSUS\Model\Settings;
+use FDSUS\Model\Sheet as SheetModel;
+use FDSUS\Model\Signup as SignupModel;
+use FDSUS\Model\Task as TaskModel;
 use FDSUS\Model\TaskTable as TaskTableModel;
 
 class TaskTable extends Base
@@ -54,14 +57,16 @@ class TaskTable extends Base
         $this->sheet = $sheet;
         $this->signupCaps = new Capabilities(SignupModel::POST_TYPE);
 
-        /**
-         * @var bool $showSignupLink
-         * @var bool $emailSimplified
-         */
         extract(shortcode_atts(array(
             'showSignupLink' => false,
             'emailSimplified' => false,
         ), $atts));
+
+        /**
+         * Variables extracted from shortcode attributes above:
+         * @var string|false $showSignupLink
+         * @var string|false $emailSimplified
+         */
         $this->config['showSignupLink'] = $showSignupLink;
         $this->config['emailSimplified'] = $emailSimplified;
 
@@ -78,8 +83,9 @@ class TaskTable extends Base
      */
     private function setVariables($excludedAtts = array())
     {
-        $this->config['isFullCompact'] = $this->sheet->isFullCompact() && !is_admin() && !$this->config['emailSimplified'];
-        $this->config['displayAll'] = Settings::isDisplayAllSignupDataEnabled() || is_admin() || $this->config['emailSimplified'];
+        $isAuthorizedAdminContext = is_admin() && current_user_can('edit_dlssus_sheets');
+        $this->config['isFullCompact'] = $this->sheet->isFullCompact() && !$isAuthorizedAdminContext && !$this->config['emailSimplified'];
+        $this->config['displayAll'] = Settings::isDisplayAllSignupDataEnabled() || $isAuthorizedAdminContext || $this->config['emailSimplified'];
 
         /**
          * Filters task table configs at the beginning of the process
@@ -102,7 +108,8 @@ class TaskTable extends Base
     {
         $out = '';
         foreach ($this->table->header as $headerCell) {
-            $out .= sprintf('<th scope="col" class="%s %s">%s</th>',
+            $out .= sprintf(
+                '<th scope="col" class="%s %s">%s</th>',
                 Id::PREFIX . '-tasktable-col-' . esc_attr($headerCell['slug']),
                 $headerCell['class'] ? $headerCell['class'] : '',
                 $headerCell['value']
@@ -228,13 +235,17 @@ class TaskTable extends Base
         $this->table = apply_filters('fdsus_tasktable-table-header_data_after_core_signup_info', $this->table, $this->sheet, $this->config);
 
         if ($this->config['displayAll'] && is_admin()) {
+            $bulkActionsHtml = '';
+            if (current_user_can($this->signupCaps->get('delete_others_posts'))) {
+                $bulkActionsHtml = '<label>
+                    <span class="screen-reader-text">' . esc_html__('Select all spots', 'sign-up-sheets') . '</span>
+                    <input type="checkbox" value="" id="select-all-clear">
+                </label>';
+            }
+
             $this->table->addHeaderCell(
                 'clear-checkbox',
-                !current_user_can($this->signupCaps->get('delete_others_posts')) ? '' : '<label>
-                    <span class="screen-reader-text">' . esc_html__('Select all spots to Clear', 'sign-up-sheets') . '</span>
-                    <input type="checkbox" value="" id="select-all-clear">
-                </label>
-                <input type="submit" class="button" value="' . esc_html__('Clear Selected', 'sign-up-sheets') . '" onclick="return confirm(\'' . esc_html__('This will permanently remove all selected sign-ups for this sheet.', 'sign-up-sheets') . '\');">',
+                $bulkActionsHtml,
                 'fdsus-col-clear'
             );
         }
@@ -257,7 +268,7 @@ class TaskTable extends Base
             $this->config['spotIndex'] = 1; // index at which to start displaying open spots
             $class['task_index'] = 'dlssus-task-' . $taskIndex;
             $class['last_task'] = (end($this->tasks) === $task) ? 'dls-sus-last-task' : null;
-            $class['task_expired'] = ($this->sheet->isExpired() || $task->isExpired()) ? 'dls-sus-task-expired' : null;
+            $class['task_closed'] = ($this->sheet->isClosedForSignups() || $task->isClosedForSignups()) ? 'dls-sus-task-expired' : null;
 
             /**
              * Filters task table configs at the beginning of the task loop
@@ -304,7 +315,7 @@ class TaskTable extends Base
             $signupIndex = 0;
             if (!$this->config['isFullCompact'] || $this->config['emailSimplified']) {
                 if (!empty($signups) && is_array($signups)) {
-                    foreach ($signups AS $signup) {
+                    foreach ($signups as $signup) {
                         $signupIndex++;
                         $class['task_first_row'] = $signupIndex === 1 ? 'fdsus-task-first-row' : null;
                         $class['last_spot'] = ($this->config['spotIndex'] == $task->dlssus_qty) ? 'fdsus-task-last-row' : null;
@@ -325,13 +336,23 @@ class TaskTable extends Base
                          */
                         $this->table = apply_filters(
                             'fdsus_tasktable-table-body_data_signup_loop_start',
-                            $this->table, $this->sheet, $task, $signup, $this->config
+                            $this->table,
+                            $this->sheet,
+                            $task,
+                            $signup,
+                            $this->config
                         );
 
                         // Task Title (if at least one spot is filled)
                         if (($this->config['spotIndex'] === 1)) {
-                            $this->table->addRowCell('auto', 'task_title', wp_kses_post($task->post_title),
-                                '', 1, $this->config['taskRowCount'], 'th'
+                            $this->table->addRowCell(
+                                'auto',
+                                'task_title',
+                                wp_kses_post($task->post_title),
+                                '',
+                                1,
+                                $this->config['taskRowCount'],
+                                'th'
                             );
                         }
 
@@ -349,7 +370,11 @@ class TaskTable extends Base
                          */
                         $this->table = apply_filters(
                             'fdsus_tasktable-table-body_data_signup_loop_after_task_title',
-                            $this->table, $this->sheet, $task, $signup, $this->config
+                            $this->table,
+                            $this->sheet,
+                            $task,
+                            $signup,
+                            $this->config
                         );
 
                         // Spot Number and Name
@@ -430,23 +455,26 @@ class TaskTable extends Base
                             // Delete sign-up control
                             $cellValue .= '<span class="delete">';
                             if (current_user_can($this->signupCaps->get('delete_others_posts'))) {
-                                $cellValue .= sprintf('<label>
+                                $cellValue .= sprintf(
+                                    '<label>
                                         <span class="screen-reader-text">%s</span>
                                         <input type="checkbox" name="clear[]" value="' . (int)$signup->ID . '" class="clear-checkbox">
                                     </label>',
                                     esc_html(sprintf(
                                         /* translators: %s is replaced with the index of the spot within the current task */
-                                        __('Select spot #%s to clear', 'sign-up-sheets'), (int)$this->config['spotIndex']
+                                        __('Select spot #%s to clear', 'sign-up-sheets'),
+                                        (int)$this->config['spotIndex']
                                     ))
                                 );
                             }
                             if ($signup->currentUserCanDelete()) {
-                                $cellValue .= sprintf('<a href="' . esc_attr($clear_url) . '" aria-label="%1$s" title="%1$s" %2$s>
+                                $cellValue .= sprintf(
+                                    '<a href="' . esc_attr($clear_url) . '" aria-label="%1$s" title="%1$s" %2$s>
                                             <i class="dashicons dashicons-trash" aria-hidden="true"></i>
                                         </a>',
-                                        esc_html__('Clear Spot Now', 'sign-up-sheets'),
-                                        'onclick="return confirm(\'' . esc_html__('This will permanently remove this sign-up.', 'sign-up-sheets') . '\');"'
-                                    );
+                                    esc_html__('Clear Spot Now', 'sign-up-sheets'),
+                                    'onclick="return confirm(\'' . esc_html__('This will permanently remove this sign-up.', 'sign-up-sheets') . '\');"'
+                                );
                             }
                             $cellValue .= '</span>';
 
@@ -517,13 +545,22 @@ class TaskTable extends Base
                  */
                 $this->table = apply_filters(
                     'fdsus_tasktable-table-body_data_empty_start',
-                    $this->table, $this->sheet, $task, $this->config
+                    $this->table,
+                    $this->sheet,
+                    $task,
+                    $this->config
                 );
 
                 if ($i === 1) {
                     // Task title (if all spots are empty)
-                    $this->table->addRowCell('auto', 'task_title', wp_kses_post($task->post_title),
-                        '', 1, $this->config['taskRowCount'], 'th'
+                    $this->table->addRowCell(
+                        'auto',
+                        'task_title',
+                        wp_kses_post($task->post_title),
+                        '',
+                        1,
+                        $this->config['taskRowCount'],
+                        'th'
                     );
                 }
 
@@ -539,13 +576,16 @@ class TaskTable extends Base
                  * @since 2.2
                  */
                 $this->table = apply_filters(
-                    'fdsus_tasktable-table-body_data_empty_after_task_title', $this->table, $this->sheet, $task,
+                    'fdsus_tasktable-table-body_data_empty_after_task_title',
+                    $this->table,
+                    $this->sheet,
+                    $task,
                     $this->config
                 );
 
                 if ($this->config['showEmptySpotSignupLink']) {
                     // Set signup link
-                    if ($this->config['showSignupLink'] && !$this->sheet->isExpired() && !$task->isExpired()) {
+                    if ($this->config['showSignupLink'] && !$this->sheet->isClosedForSignups() && !$task->isClosedForSignups()) {
                         $signupLink = $task->getSignupLink();
                     } else {
                         $signupLink = esc_html__('(empty)', 'sign-up-sheets');
@@ -557,7 +597,7 @@ class TaskTable extends Base
                                 </a>';
                         }
                     }
-                    if ($this->sheet->isExpired() || $task->isExpired()) {
+                    if ($this->sheet->isClosedForSignups() || $task->isClosedForSignups()) {
                         $signupLink .= esc_html__(' - sign-ups closed', 'sign-up-sheets');
                     }
 
@@ -579,9 +619,23 @@ class TaskTable extends Base
                     $this->table->addRowCell('auto', 'name', $cellValue, '', $this->config['emptySignupColspan']);
                 }
             }
-
         }
         reset($this->tasks);
+    }
+
+    /**
+     * Get "Clear Selected" button HTML (links to sus_form via form attribute)
+     *
+     * @return string
+     */
+    public function getClearSelectedButton()
+    {
+        if (!is_admin() || !current_user_can($this->signupCaps->get('delete_others_posts'))) {
+            return '';
+        }
+        return '<button type="submit" form="sus_form" name="action" value="clear" class="button">'
+            . esc_html__('Clear Selected', 'sign-up-sheets')
+            . '</button>';
     }
 
     /**
@@ -622,10 +676,17 @@ class TaskTable extends Base
 
         // Build Table
         ?>
-        <?php if (!$emailSimplified) : ?><form action="<?php echo esc_url($formUrl); ?>" method="<?php echo is_admin() ? 'post' : 'get' ?>" id="sus_form" class="fdsus-form"><?php endif; ?>
-            <table class="dls-sus-tasks <?php echo is_admin() ? 'wp-list-table widefat' : null; ?>" <?php if ($emailSimplified) : ?>cellspacing="0" cellpadding="5" border="1"<?php endif; ?>>
+        <?php $clearSelectedBtn = $this->getClearSelectedButton(); ?>
+        <?php if (!$emailSimplified) :
+            ?><form action="<?php echo esc_url($formUrl); ?>" method="<?php echo is_admin() ? 'post' : 'get' ?>" id="sus_form" class="fdsus-form"><?php
+        endif; ?>
+            <table class="dls-sus-tasks <?php echo is_admin() ? 'wp-list-table widefat' : null; ?>" <?php if ($emailSimplified) :
+                ?>cellspacing="0" cellpadding="5" border="1"<?php
+                                        endif; ?>>
                 <thead><?php echo $header; ?></thead>
-                <?php if (!$emailSimplified) : ?><tfoot><?php echo $header; ?></tfoot><?php endif; ?>
+                <?php if (!$emailSimplified) :
+                    ?><tfoot><?php echo $header; ?></tfoot><?php
+                endif; ?>
                 <tbody><?php echo $body; ?></tbody>
             </table>
             <input type="hidden" name="task_id" value="<?php echo esc_attr($this->tasks[key($this->tasks)]->ID) ?>"/>
@@ -640,19 +701,69 @@ class TaskTable extends Base
              */
             do_action('fdsus_tasktable_after_table', $this->sheet, $this->config);
 
-
             if (is_admin()) {
-                wp_nonce_field('clear-multiple-signups', 'manage_signup_nonce', true, false);
+                wp_nonce_field('clear-multiple-signups', 'manage_signup_nonce');
             }
+            echo $clearSelectedBtn;
             ?>
-        <?php if (!$emailSimplified) : ?></form><?php endif; ?>
+        <?php if (!$emailSimplified) :
+            ?></form><?php
+        endif; ?>
         <?php
 
-        if ($echo) {
+        if (is_admin() && current_user_can($this->signupCaps->get('delete_others_posts'))) {
+            ?>
+            <script type="text/javascript">
+            document.addEventListener('DOMContentLoaded', function() {
+                const form = document.getElementById('sus_form');
+                const selectAllCheckbox = document.getElementById('select-all-clear');
+                const checkboxes = document.querySelectorAll('.clear-checkbox');
+
+                if (!form) {
+                    return;
+                }
+
+                // Update select-all checkbox behavior
+                if (selectAllCheckbox) {
+                    selectAllCheckbox.addEventListener('change', function() {
+                        checkboxes.forEach(checkbox => {
+                            checkbox.checked = this.checked;
+                        });
+                    });
+
+                    checkboxes.forEach(checkbox => {
+                        checkbox.addEventListener('change', function() {
+                            selectAllCheckbox.checked = Array.from(checkboxes).every(cb => cb.checked);
+                        });
+                    });
+                }
+
+                // Handle form submission
+                form.addEventListener('submit', function(e) {
+                    const selectedCheckboxes = Array.from(checkboxes).filter(cb => cb.checked);
+
+                    if (selectedCheckboxes.length === 0) {
+                        e.preventDefault();
+                        alert('<?php echo esc_js(__('Please select at least one sign-up', 'sign-up-sheets')); ?>');
+                        return false;
+                    }
+
+                    const confirmMessage = '<?php echo esc_js(__('This will permanently remove all selected sign-ups.', 'sign-up-sheets')); ?>';
+                    if (!confirm(confirmMessage)) {
+                        e.preventDefault();
+                        return false;
+                    }
+                });
+            });
+            </script>
+            <?php
+        }
+        ?>
+
+        <?php if ($echo) {
             echo ob_get_clean();
             return;
         }
         return ob_get_clean();
     }
-
 }

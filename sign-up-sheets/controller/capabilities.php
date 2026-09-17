@@ -1,17 +1,20 @@
 <?php
+
 /**
  * Roles and Capabilities Controller
  */
 
 namespace FDSUS\Controller;
 
-if (!defined('ABSPATH')) exit; // Exit if accessed directly
+if (!defined('ABSPATH')) {
+    exit; // Exit if accessed directly
+}
 
 use FDSUS\Model\Capabilities as CapabilitiesModel;
 use FDSUS\Model\Roles;
 use FDSUS\Model\Sheet as SheetModel;
-use FDSUS\Model\Task as TaskModel;
 use FDSUS\Model\Signup as SignupModel;
+use FDSUS\Model\Task as TaskModel;
 use WP_Roles;
 
 class Capabilities extends Base
@@ -22,12 +25,14 @@ class Capabilities extends Base
     public function __construct()
     {
         add_action('fdsus_activate', array(&$this, 'addAllRolesAndCaps'), 10, 0);
+        add_action('fdsus_activate', array(&$this, 'migrateViewerRole'), 20, 0);
         add_action('fdsus_deactivate', array(&$this, 'removeAllRolesAndCaps'), 10, 0);
         add_action('fdsus_activate_pro', array(&$this, 'resetAllRolesAndCaps'), 10, 0);
         add_action('fdsus_update_db', array(&$this, 'addAllRolesAndCaps'), 20, 0);
+        add_action('fdsus_update_db', array(&$this, 'migrateViewerRole'), 30, 0);
         add_action('fdsus_remove_capabilities', array(&$this, 'removeAllRolesAndCaps'), 10, 0);
         add_action('fdsus_set_capabilities', array(&$this, 'addAllRolesAndCaps'), 10, 0);
-        add_action('fdsus_settings_page_after_save', array(&$this, 'updateAfterSettingsSave'), 10, 4);
+        add_action('fdsus_settings_page_after_save', array(&$this, 'updateAfterSettingsSave'), 10, 5);
         add_action('fdsus_settings_page_after_reset', array(&$this, 'updateAfterSettingsReset'), 10, 3);
 
         parent::__construct();
@@ -56,6 +61,34 @@ class Capabilities extends Base
     }
 
     /**
+     * Strip the over-broad edit/delete/create primitives that were previously
+     * assigned to the Sign-up Sheet Viewer role, leaving only the read primitives.
+     *
+     * @return void
+     */
+    public function migrateViewerRole()
+    {
+        $role = get_role('signup_sheet_viewer');
+        if (!$role) {
+            return;
+        }
+
+        $sheetCaps = new CapabilitiesModel(SheetModel::POST_TYPE);
+        $signupCaps = new CapabilitiesModel(SignupModel::POST_TYPE);
+
+        $capsToRemove = array(
+            $sheetCaps->get('edit_posts'),
+            $sheetCaps->get('delete_posts'),
+            $signupCaps->get('edit_posts'),
+            $signupCaps->get('create_posts'),
+        );
+
+        foreach ($capsToRemove as $cap) {
+            $role->remove_cap($cap);
+        }
+    }
+
+    /**
      * Remove custom roles and capabilities
      *
      * @return void
@@ -64,7 +97,7 @@ class Capabilities extends Base
     {
         $rolesKeys = array(
             'signup_sheet_manager',
-            'signup_sheet_viewer'
+            'signup_sheet_viewer',
         );
         foreach ($rolesKeys as $roleKey) {
             $role = get_role($roleKey);
@@ -108,10 +141,18 @@ class Capabilities extends Base
     }
 
     /**
-     * Remove plugin-specific capabilities from all roles that are managed by SUS
-     * (the custom roles created by the plugin and the roles that were configured in Settings)
+     * Build the full set of SUS-managed capabilities to revoke, including any caps added via
+     * the fdsus_roles_and_caps filter (e.g. sheet-category taxonomy caps added by the pro
+     * plugin). Excludes the core 'read' capability: every WP role needs it to access wp-admin
+     * and it is never itself a SUS-managed capability, even though it appears in the
+     * signup_sheet_manager/signup_sheet_viewer entries returned by Roles::getRolesAndCaps().
+     *
+     * @param array $rolesAndCaps Result of Roles::getRolesAndCaps(), passed in so callers that
+     *                            also need the role keys don't have to compute it twice.
+     *
+     * @return array
      */
-    public function removeCapabilities()
+    private function getAllManagedCaps($rolesAndCaps)
     {
         // Get all possible caps
         // (prior to v2.3.2 task caps were assigned along with meta caps, so remove all instead of just the allowed ones)
@@ -124,8 +165,23 @@ class Capabilities extends Base
             array_values($signupCaps->getAll())
         );
 
-        $roles = new Roles();
-        foreach ($roles->getRolesAndCaps() as $roleKey => $allowedCaps) {
+        foreach ($rolesAndCaps as $filteredCaps) {
+            $allCaps = array_merge($allCaps, $filteredCaps);
+        }
+
+        return array_diff(array_unique($allCaps), array('read'));
+    }
+
+    /**
+     * Remove plugin-specific capabilities from all roles that are managed by SUS
+     * (the custom roles created by the plugin and the roles that were configured in Settings)
+     */
+    public function removeCapabilities()
+    {
+        $rolesAndCaps = (new Roles())->getRolesAndCaps();
+        $allCaps = $this->getAllManagedCaps($rolesAndCaps);
+
+        foreach (array_keys($rolesAndCaps) as $roleKey) {
             $role = get_role($roleKey);
             if (!$role) {
                 continue;
@@ -134,7 +190,6 @@ class Capabilities extends Base
             foreach ($allCaps as $cap) {
                 $role->remove_cap($cap);
             }
-            reset($allCaps);
         }
     }
 
@@ -145,21 +200,31 @@ class Capabilities extends Base
      * @param array $optionValue
      * @param int $numberSaved
      * @param bool $updated
+     * @param mixed $previousValue The option's value prior to this save.
      */
-    public function updateAfterSettingsSave($optionName, $optionValue, $numberSaved, $updated)
+    public function updateAfterSettingsSave($optionName, $optionValue, $numberSaved, $updated, $previousValue = null)
     {
         if (!$updated || ($optionName !== 'fdsus_disabled_roles' && $optionName !== 'dls_sus_roles')) {
             return;
         }
 
         $this->resetAllRolesAndCaps();
+
+        if ($optionName === 'dls_sus_roles') {
+            $oldRoles = is_array($previousValue) ? $previousValue : array();
+            $newRoles = is_array($optionValue) ? $optionValue : array();
+            $removedRoles = array_diff($oldRoles, $newRoles);
+            if (!empty($removedRoles)) {
+                $this->revokeCapabilitiesFromRoles($removedRoles);
+            }
+        }
     }
 
     /**
      * Update after settings are reset
      *
      * @param string $optionName
-     * @param array $optionValue
+     * @param array $optionValue The option's value prior to deletion (performReset passes the pre-delete value).
      * @param int $numberSaved
      */
     public function updateAfterSettingsReset($optionName, $optionValue, $numberSaved)
@@ -169,5 +234,32 @@ class Capabilities extends Base
         }
 
         $this->resetAllRolesAndCaps();
+
+        if ($optionName === 'dls_sus_roles' && is_array($optionValue) && !empty($optionValue)) {
+            $this->revokeCapabilitiesFromRoles($optionValue);
+        }
+    }
+
+    /**
+     * Revoke all plugin capabilities from the given roles.
+     *
+     * @param array $roleKeys
+     *
+     * @return void
+     */
+    protected function revokeCapabilitiesFromRoles($roleKeys)
+    {
+        $allCaps = $this->getAllManagedCaps((new Roles())->getRolesAndCaps());
+
+        foreach ($roleKeys as $roleKey) {
+            $role = get_role($roleKey);
+            if (!$role) {
+                continue;
+            }
+
+            foreach ($allCaps as $cap) {
+                $role->remove_cap($cap);
+            }
+        }
     }
 }

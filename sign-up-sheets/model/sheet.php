@@ -1,19 +1,26 @@
 <?php
+
 /**
  * Sheet Model
  */
 
 namespace FDSUS\Model;
 
-if (!defined('ABSPATH')) exit; // Exit if accessed directly
+if (!defined('ABSPATH')) {
+    exit; // Exit if accessed directly
+}
 
 use FDSUS\Id;
 use WP_Post;
 
 if (Id::isPro() && class_exists('FDSUSPRO\Model\Pro\Sheet')) {
-    class SheetParent extends \FDSUSPRO\Model\Pro\Sheet {}
+    class SheetParent extends \FDSUSPRO\Model\Pro\Sheet
+    {
+    }
 } else {
-    class SheetParent extends SheetBase {}
+    class SheetParent extends SheetBase
+    {
+    }
 }
 
 class Sheet extends SheetParent

@@ -1,4 +1,5 @@
 <?php
+
 /**
  * [sign_up_spot_count] Shortcode Controller
  *
@@ -9,9 +10,11 @@
  * @since 2.2.14
  */
 
-namespace FDSUS\controller\scode;
+namespace FDSUS\Controller\Scode;
 
-if (!defined('ABSPATH')) exit; // Exit if accessed directly
+if (!defined('ABSPATH')) {
+    exit; // Exit if accessed directly
+}
 
 use FDSUS\Controller\Base;
 use FDSUS\Controller\Pro\Scode\TaskModel;
@@ -29,7 +32,7 @@ class SignUpSpotCount extends Base
     /**
      * Enqueue plugin css and js files
      */
-    function addCssAndJsToSignUp()
+    public function addCssAndJsToSignUp()
     {
         wp_enqueue_script('jquery');
         wp_enqueue_style(Id::PREFIX . '-style');
@@ -55,18 +58,21 @@ class SignUpSpotCount extends Base
          */
         $atts = apply_filters('fdsus_scode_sign_up_spot_count_attributes', $atts);
 
-        /**
-         * @var string $category_slug
-         * @var string $empty_spot_text
-         */
         extract(
             shortcode_atts(
                 array(
                     'category_slug' => '', // single slug or comma-separated for multiples
-                    'empty_spot_text' => '0'
-                ), $atts
+                    'empty_spot_text' => '0',
+                ),
+                $atts
             )
         );
+
+        /**
+         * Variables extracted from shortcode attributes above:
+         * @var string $category_slug
+         * @var string $empty_spot_text
+         */
 
         $this->addCssAndJsToSignUp();
 

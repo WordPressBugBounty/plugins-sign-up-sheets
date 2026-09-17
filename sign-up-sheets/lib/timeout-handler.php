@@ -1,11 +1,14 @@
 <?php
+
 /**
  * Max Execution Timeout Handler
  */
 
 namespace FDSUS\Lib;
 
-if (!defined('ABSPATH')) exit; // Exit if accessed directly
+if (!defined('ABSPATH')) {
+    exit; // Exit if accessed directly
+}
 
 class TimeoutHandler
 {

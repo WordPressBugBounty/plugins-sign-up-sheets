@@ -1,29 +1,31 @@
 <?php
+
 /**
  * [sign_up_form] Shortcode Controller
  */
 
 namespace FDSUS\Controller\Scode;
 
-if (!defined('ABSPATH')) exit; // Exit if accessed directly
+if (!defined('ABSPATH')) {
+    exit; // Exit if accessed directly
+}
 
-use FDSUS\Id;
 use FDSUS\Controller\Base;
 use FDSUS\Controller\Mail as Mail;
-use FDSUS\Model\Data;
-use FDSUS\Model\Settings;
-use FDSUS\Model\SignupFormInitialValues;
-use FDSUS\Model\States as StatesModel;
-use FDSUS\Model\Sheet as SheetModel;
-use FDSUS\Model\Task as TaskModel;
-use FDSUS\Model\Signup as SignupModel;
+use FDSUS\Id;
 use FDSUS\Lib\Dls\Notice;
 use FDSUS\Lib\Exception;
+use FDSUS\Model\Data;
+use FDSUS\Model\Settings;
+use FDSUS\Model\Sheet as SheetModel;
+use FDSUS\Model\Signup as SignupModel;
+use FDSUS\Model\SignupFormInitialValues;
+use FDSUS\Model\States as StatesModel;
+use FDSUS\Model\Task as TaskModel;
 use WP_Error;
 
 class SignUpForm extends Base
 {
-
     private $data;
     private $mail;
 
@@ -67,17 +69,18 @@ class SignUpForm extends Base
 
         ob_start();
 
-        /** @var int|string $task_ids comma separated list of task ids */
         extract(
             shortcode_atts(
                 array(
                     'task_ids' => 0, // int or array of task ids
-                ), $atts
+                ),
+                $atts
             )
         );
 
+        // $task_ids is comma separated list of task ids - populated by extract() above
         $task_ids = explode(',', $task_ids);
-        /** @var array $task_ids */
+        /** @var list<string> $task_ids */
         $task_ids = array_map('intval', $task_ids); // convert all to int
         $task_id = current($task_ids);
 
@@ -98,14 +101,19 @@ class SignUpForm extends Base
             return ob_get_clean();
         }
 
+        if (!$sheet->isPubliclyAccessible()) {
+            echo '<p>' . esc_html__('This sheet is not available.', 'sign-up-sheets') . '</p>';
+            return ob_get_clean();
+        }
+
         $_POST = $this->data->stripslashes_full($_POST);
 
         /**
          * @var string $signupTaskIdsTag
-         * @depecated as of 2.2.14 in replacement of $signupTaskIds and outputting the HTML portion within the template directly
+         * @deprecated as of 2.2.14 in replacement of $signupTaskIds and outputting the HTML portion within the template directly
          */
-        $signupTaskIds = array();
         $signupTaskIdsTag = '';
+        $signupTaskIds = array();
         $date_display = null;
         $signup_titles = array();
         if (isset($_REQUEST['signup_task_ids'])) { // If submitted with task IDs
@@ -114,10 +122,14 @@ class SignUpForm extends Base
 
                 foreach ($tasks as $t) {
                     $task = new TaskModel($t);
+                    if (!$task->isValid() || (int)$task->post_parent !== (int)$sheet->ID) {
+                        continue;
+                    }
                     $date_display = null;
                     if ($date = $task->getDate()) {
                         $date_display = ' ' . esc_html__('on', 'sign-up-sheets')
-                            . sprintf(' <em class="dls-sus-task-date">%s</em>',
+                            . sprintf(
+                                ' <em class="dls-sus-task-date">%s</em>',
                                 date(get_option('date_format'), strtotime($date))
                             );
                     }
@@ -166,12 +178,14 @@ class SignUpForm extends Base
         if (is_wp_error($signup)) {
             Notice::resetDisplayCount();
             Notice::add('info', esc_html($signup->get_error_message()), true);
-            echo apply_filters('dlssus_notices', null);
+            // Use Notice's own allow-list (not wp_kses_post()'s stricter 'post'
+            // context) so confirmation forms survive sanitization.
+            echo wp_kses(apply_filters('dlssus_notices', null), Notice::allowedNoticeHtml());
             return ob_get_clean();
         }
 
         $initial = new SignupFormInitialValues($sheet, $task, $signup, $_POST);
-        $states = new StatesModel;
+        $states = new StatesModel();
 
         $submitButtonText = __('Sign me up!', 'sign-up-sheets');
         /**
@@ -207,7 +221,7 @@ class SignUpForm extends Base
             'states'              => $states->get(),
             'submit_button_text'  => $submitButtonText,
             'go_back_url'         => $goBackUrl,
-            'signup_link_hash'    => Settings::maybeGetSignUpLinkHash($sheet->ID)
+            'signup_link_hash'    => Settings::maybeGetSignUpLinkHash($sheet->ID),
         );
         dlssus_get_template_part('fdsus/sign-up-form', null, true, $args);
         return ob_get_clean();
@@ -221,13 +235,15 @@ class SignUpForm extends Base
     public function maybeProcessSignupForm()
     {
         $taskIds = isset($_REQUEST['signup_task_ids']) ? $_REQUEST['signup_task_ids'] : array();
-        if (empty($taskIds) || wp_doing_ajax()
+        if (
+            empty($taskIds) || wp_doing_ajax()
             || empty($_POST['action'])
             || ($_POST['action'] !== 'signup' && $_POST['action'] !== 'signup-confirmed')
         ) {
             return false;
         }
-        if (!isset($_POST['signup_nonce'])
+        if (
+            !isset($_POST['signup_nonce'])
             || !wp_verify_nonce($_POST['signup_nonce'], 'fdsus_signup_submit')
         ) {
             Notice::add('error', esc_html__('Sign-up nonce not valid.', 'sign-up-sheets'), false, Id::PREFIX . '-signup-nonce-invalid');
@@ -235,6 +251,7 @@ class SignUpForm extends Base
         }
 
         $tasks = array();
+        $sheet = null;
 
         foreach ($taskIds as $taskId) {
             if ((int)$taskId < 1) {
@@ -243,17 +260,21 @@ class SignUpForm extends Base
             $task = new TaskModel($taskId);
             if (!$task->isValid()) {
                 Notice::add(
-                    'error', esc_html__('Hmm... we could not find the task for this sign-up.', 'sign-up-sheets'),
-                    true, 'fdsus-task-invalid'
+                    'error',
+                    esc_html__('Hmm... we could not find the task for this sign-up.', 'sign-up-sheets'),
+                    true,
+                    'fdsus-task-invalid'
                 );
                 return false;
             }
             $tasks[] = $task;
 
-            if ($task->isExpired()) {
+            if ($task->isClosedForSignups()) {
                 Notice::add(
-                    'error', esc_html__('Sign-ups on this sheet can no longer be edited.', 'sign-up-sheets'),
-                    true, 'fdsus-sheet-expired'
+                    'error',
+                    esc_html__('Sign-ups on this sheet can no longer be edited.', 'sign-up-sheets'),
+                    true,
+                    'fdsus-sheet-closed'
                 );
                 return false;
             }
@@ -261,91 +282,140 @@ class SignUpForm extends Base
             if (empty($sheet)) {
                 $sheet = $task->getSheet();
 
-                if ($sheet->isExpired()) {
+                if (empty($sheet) || !$sheet->isPubliclyAccessible()) {
                     Notice::add(
-                        'error', esc_html__('Sign-ups on this task can no longer be edited.', 'sign-up-sheets'),
-                        true, 'fdsus-task-expired'
+                        'error',
+                        esc_html__('Hmm... we could not find the sheet for this sign-up.', 'sign-up-sheets'),
+                        true,
+                        'fdsus-sheet-invalid'
+                    );
+                    return false;
+                }
+
+                if ($sheet->isClosedForSignups()) {
+                    Notice::add(
+                        'error',
+                        esc_html__('Sign-ups on this task can no longer be edited.', 'sign-up-sheets'),
+                        true,
+                        'fdsus-task-closed'
                     );
                     return false;
                 }
 
                 if (!$sheet->dlssus_is_active) {
                     Notice::add(
-                        'error', esc_html__('Sign-ups are no longer being accepted for this sheet.', 'sign-up-sheets'),
-                        true, 'fdsus-signup-sheet-inactive'
+                        'error',
+                        esc_html__('Sign-ups are no longer being accepted for this sheet.', 'sign-up-sheets'),
+                        true,
+                        'fdsus-signup-sheet-inactive'
                     );
                     return false;
                 }
-            } else if ($sheet->ID != $task->post_parent) {
+            } elseif ($sheet->ID != $task->post_parent) {
                 Notice::add(
-                    'error', esc_html__('Signing up for more than one sheet is not currently supported.', 'sign-up-sheets'),
-                    true, 'fdsus-multiple-sheet-signups-not-support'
+                    'error',
+                    esc_html__('Signing up for more than one sheet is not currently supported.', 'sign-up-sheets'),
+                    true,
+                    'fdsus-multiple-sheet-signups-not-support'
                 );
                 return false;
             }
 
             if (!$sheet->isValid()) {
                 Notice::add(
-                    'error', esc_html__('Hmm... we could not find the sheet for this sign-up.', 'sign-up-sheets'),
-                    true, 'fdsus-sheet-invalid'
+                    'error',
+                    esc_html__('Hmm... we could not find the sheet for this sign-up.', 'sign-up-sheets'),
+                    true,
+                    'fdsus-sheet-invalid'
                 );
                 return false;
             }
 
             if (!$task->dlssus_is_active) {
                 Notice::add(
-                    'error', esc_html__('Sign-ups are no longer being accepted for this task.', 'sign-up-sheets'),
-                    true, 'fdsus-signup-task-inactive'
+                    'error',
+                    esc_html__('Sign-ups are no longer being accepted for this task.', 'sign-up-sheets'),
+                    true,
+                    'fdsus-signup-task-inactive'
                 );
                 return false;
             }
 
             unset($task);
         }
-        if (empty($tasks)) {
+        if (empty($tasks) || $sheet === null) {
             Notice::add(
-                'error', esc_html__('No valid task was found for this sign-up.', 'sign-up-sheets'),
-                true, 'fdsus-all-tasks-invalid'
+                'error',
+                esc_html__('No valid task was found for this sign-up.', 'sign-up-sheets'),
+                true,
+                'fdsus-all-tasks-invalid'
             );
             return false;
+        }
+
+        foreach ($tasks as $task) {
+            if ($task->getOpenSpotCount() < 1) {
+                Notice::add(
+                    'error',
+                    sprintf(
+                        /* translators: %s is replaced with the task title */
+                        esc_html__('"%s" is now full. Please refresh and try again.', 'sign-up-sheets'),
+                        wp_kses_post($task->post_title)
+                    ),
+                    true,
+                    'fdsus-task-full'
+                );
+                return false;
+            }
         }
 
         // Form error handling
         if (is_array($missingFieldNames = SignupModel::validateRequiredFields($_POST, $sheet))) {
             Notice::add(
-                'warn', sprintf(
+                'warn',
+                sprintf(
                     /* translators: %s is replaced with a comma separated list of all missing required fields */
                     esc_html__('Please complete the following required fields: %s', 'sign-up-sheets'),
                     implode(', ', $missingFieldNames)
-                ), false, 'fdsus-missing-fields'
+                ),
+                false,
+                'fdsus-missing-fields'
             );
             return false;
         }
 
         if ($sheet->showEmail() && !empty($_POST['signup_email']) && Settings::isEmailValidationEnabled() && (!filter_var($_POST['signup_email'], FILTER_VALIDATE_EMAIL))) {
             Notice::add(
-                'warn', esc_html__('Please check that your email address is properly formatted', 'sign-up-sheets'),
-                false, 'fdsus-invalid-email'
+                'warn',
+                esc_html__('Please check that your email address is properly formatted', 'sign-up-sheets'),
+                false,
+                'fdsus-invalid-email'
             );
             return false;
         }
 
-        if ($sheet->showEmail() && !empty($_POST['signup_email']) && Settings::isEmailValidationEnabled()
+        if (
+            $sheet->showEmail() && !empty($_POST['signup_email']) && Settings::isEmailValidationEnabled()
             && !checkdnsrr(
-                substr($_POST['signup_email'], strpos($_POST['signup_email'], '@') + 1), 'MX'
+                substr($_POST['signup_email'], strpos($_POST['signup_email'], '@') + 1),
+                'MX'
             )
         ) {
             Notice::add(
-                'warn', esc_html__('Whoops, it looks like your email domain may not be valid.', 'sign-up-sheets'),
-                false, 'fdsus-email-checkdnsrr'
+                'warn',
+                esc_html__('Whoops, it looks like your email domain may not be valid.', 'sign-up-sheets'),
+                false,
+                'fdsus-email-checkdnsrr'
             );
             return false;
         }
 
-        if (Settings::isHoneypotDisabled() && !empty($_POST['website'])) {
+        if (!Settings::isHoneypotDisabled() && !empty($_POST['website'])) {
             Notice::add(
-                'warn', esc_html__('Sorry, your submission has been blocked.', 'sign-up-sheets'),
-                false, 'fdsus-signup-form-honeypot'
+                'warn',
+                esc_html__('Sorry, your submission has been blocked.', 'sign-up-sheets'),
+                false,
+                'fdsus-signup-form-honeypot'
             );
             return false;
         }
@@ -393,7 +463,6 @@ class SignUpForm extends Base
         // Add Signup
         if (!$err) {
             try {
-
                 $taskIds = $_REQUEST['signup_task_ids'];
                 $taskIndex = 0;
                 foreach ($taskIds as $taskId) {
@@ -416,8 +485,54 @@ class SignUpForm extends Base
                         throw new Exception($errorMsg->get_error_message());
                     }
 
+                    // Split multi-recipient email input and keep only the first, validated
+                    // address; this is the single value both persisted on the signup and
+                    // used for the confirmation email, so the raw comma-separated value
+                    // never reaches SignupModel::add() by either path.
+                    $emailInput = isset($_POST['signup_email']) ? sanitize_text_field($_POST['signup_email']) : '';
+                    $emailParts = array_map('trim', explode(',', $emailInput));
+                    $recipientEmail = !empty($emailParts[0]) && filter_var($emailParts[0], FILTER_VALIDATE_EMAIL)
+                        ? $emailParts[0]
+                        : '';
+
+                    // Allow-list of fields the form may submit. signup_task_ids,
+                    // signup_nonce, spam_check, and spam_check_token are carried
+                    // through unpersisted (see Signup::add()'s double-signup
+                    // confirmation form) so re-submitting that confirmation still
+                    // resolves to the original task(s) and passes the simple-captcha
+                    // required-field check.
+                    $defaultFields = array(
+                        'signup_firstname'  => '',
+                        'signup_lastname'   => '',
+                        'signup_phone'      => '',
+                        'signup_email'      => '',
+                        'signup_address'    => '',
+                        'signup_city'       => '',
+                        'signup_state'      => '',
+                        'signup_zip'        => '',
+                        'double_signup'     => '',
+                        'signup_task_ids'   => array(),
+                        'signup_nonce'      => '',
+                        'spam_check'        => '',
+                        'spam_check_token'  => '',
+                    );
+                    $allowedFields = array_intersect_key($_POST + $defaultFields, $defaultFields);
+                    $allowedFields['signup_email'] = $recipientEmail;
+                    /**
+                     * Filter to allow Pro custom signup fields to be merged into the allow-listed
+                     * fields passed to SignupModel::add(), since the base form only presents the
+                     * core fields above
+                     *
+                     * @param array      $allowedFields
+                     * @param array      $post
+                     * @param SheetModel $sheet
+                     *
+                     * @return array
+                     */
+                    $allowedFields = apply_filters('fdsuspro_add_signup_custom_fields', $allowedFields, $_POST, $sheet);
+
                     $signup = new SignupModel();
-                    $signupId = $signup->add($_POST, $taskId);
+                    $signupId = $signup->add($allowedFields, $taskId);
 
                     $task = new TaskModel($taskId);
                     $successTaskIds[] = (int)$taskId;
@@ -438,11 +553,23 @@ class SignUpForm extends Base
                      */
                     $sendSignupConfirmationEmail = apply_filters(
                         'fdsus_send_signup_confirmation_email',
-                        $sendSignupConfirmationEmail, $sheet, $task, $signup
+                        $sendSignupConfirmationEmail,
+                        $sheet,
+                        $task,
+                        $signup
                     );
 
                     if (!empty($_POST['signup_email']) && $sendSignupConfirmationEmail) {
-                        $this->mail->send($_POST['signup_email'], $sheet, $task, $signupId, 'signup');
+                        if (!empty($recipientEmail)) {
+                            $this->mail->send($recipientEmail, $sheet, $task, $signupId, 'signup');
+                        } else {
+                            Notice::add(
+                                'warn',
+                                esc_html__('Your sign-up was saved, but the confirmation email could not be sent because the email address was not valid.', 'sign-up-sheets'),
+                                false,
+                                'fdsus-signup-confirmation-email-invalid'
+                            );
+                        }
                     }
 
                     $taskIndex++;
@@ -465,14 +592,49 @@ class SignUpForm extends Base
 
         // If successful, redirect to sheet page
         if (empty($err) && !empty($successTaskIds)) {
-            $currentUrl = remove_query_arg(array('task_id', 'action', 'signups', 'remove_spot_task_id', 'signup_task_ids', '_susnonce'));
-            $currentUrl = add_query_arg(
-                array('action' => 'signup', 'status' => 'success', 'tasks' => implode(',', $successTaskIds), 'signups' => implode(',', $successSignupIds)),
-                wp_nonce_url($currentUrl, 'signup-success-' . implode(',', $successSignupIds) .'-tasks-' . implode(',', $successTaskIds), '_susnonce')
-            );
-            wp_redirect(urldecode($currentUrl));
+            wp_safe_redirect($this->buildSuccessRedirectUrl($successTaskIds, $successSignupIds));
             exit;
         }
     }
 
+    /**
+     * Build the URL to redirect to after a successful sign-up.
+     *
+     * Not wp_nonce_url(): it HTML-escapes "&" to "&amp;", which corrupts a raw
+     * redirect query string (including _susnonce itself). wp_create_nonce() +
+     * add_query_arg() produces the same nonce without that escaping.
+     *
+     * @param array $successTaskIds
+     * @param array $successSignupIds
+     *
+     * @return string
+     */
+    protected function buildSuccessRedirectUrl($successTaskIds, $successSignupIds)
+    {
+        $currentUrl = remove_query_arg(array('task_id', 'action', 'signups', 'remove_spot_task_id', 'signup_task_ids', '_susnonce'));
+        $currentUrl = add_query_arg(
+            array('action' => 'signup', 'status' => 'success', 'tasks' => implode(',', $successTaskIds), 'signups' => implode(',', $successSignupIds)),
+            $currentUrl
+        );
+        $currentUrl = add_query_arg(
+            '_susnonce',
+            wp_create_nonce('signup-success-' . implode(',', $successSignupIds) . '-tasks-' . implode(',', $successTaskIds)),
+            $currentUrl
+        );
+
+        /**
+         * Filters the sign-up success redirect URL.
+         * Allows appending extra credentials (such as a receipt token) needed to view the receipt.
+         *
+         * @param string $currentUrl
+         * @param array  $successSignupIds
+         * @param array  $successTaskIds
+         *
+         * @api
+         * @since 2.4.0
+         */
+        $currentUrl = apply_filters('fdsus_signup_success_redirect_url', $currentUrl, $successSignupIds, $successTaskIds);
+
+        return $currentUrl;
+    }
 }

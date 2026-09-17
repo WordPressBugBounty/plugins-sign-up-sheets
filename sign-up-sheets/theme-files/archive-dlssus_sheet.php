@@ -1,4 +1,5 @@
 <?php
+
 /**
  * The template for displaying archive pages
  *
@@ -11,7 +12,9 @@
  * @version     1.0.1 (template file version)
  */
 
-if (!defined('ABSPATH')) exit; // Exit if accessed directly
+if (!defined('ABSPATH')) {
+    exit; // Exit if accessed directly
+}
 
 get_header();
 fdsus_output_wrapper('start');
@@ -32,7 +35,7 @@ fdsus_output_wrapper('start');
 
             <?php if (have_posts()) : ?>
                 <?php echo do_shortcode('[sign_up_sheet]'); ?>
-            <?php else: ?>
+            <?php else : ?>
                 <p><?php esc_attr_e('No sign-up sheets found.', 'sign-up-sheets'); ?></p>
             <?php endif; ?>
 

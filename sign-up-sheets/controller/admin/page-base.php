@@ -1,11 +1,14 @@
 <?php
+
 /**
  * Page Base class
  */
 
 namespace FDSUS\Controller\Admin;
 
-if (!defined('ABSPATH')) exit; // Exit if accessed directly
+if (!defined('ABSPATH')) {
+    exit; // Exit if accessed directly
+}
 
 use FDSUS\Model\Data;
 use FDSUS\Model\Sheet as SheetModel;
@@ -18,7 +21,7 @@ class PageBase
     /** @var string */
     protected $menuSlug = '';
 
-    /** @var  */
+    /** @var string */
     protected $parentMenuSlug;
 
     /** @var bool */
@@ -53,7 +56,7 @@ class PageBase
      *
      * @see https://stackoverflow.com/a/47577455/1197807
      */
-    function maybeRemoveFromMenu($submenuFile)
+    public function maybeRemoveFromMenu($submenuFile)
     {
         if (!$this->hideInParentMenu) {
             return $submenuFile;

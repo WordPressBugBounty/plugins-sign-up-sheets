@@ -1,24 +1,27 @@
 <?php
+
 /**
  * Admin Page: Edit Sign-up
  */
 
 namespace FDSUS\Controller\Admin;
 
-if (!defined('ABSPATH')) exit; // Exit if accessed directly
+if (!defined('ABSPATH')) {
+    exit; // Exit if accessed directly
+}
 
 use FDSUS\Id;
 use FDSUS\Lib\Dls\Notice;
+use FDSUS\Lib\Exception;
 use FDSUS\Model\Capabilities as CapabilitiesModel;
-use FDSUS\Model\Sheet as SheetModel;
-use FDSUS\Model\Task as TaskModel;
-use FDSUS\Model\Signup as SignupModel;
-use FDSUS\Model\States as StatesModel;
-use FDSUS\Model\SignupFormInitialValues;
 use FDSUS\Model\Settings;
+use FDSUS\Model\Sheet as SheetModel;
+use FDSUS\Model\Signup as SignupModel;
+use FDSUS\Model\SignupFormInitialValues;
+use FDSUS\Model\States as StatesModel;
+use FDSUS\Model\Task as TaskModel;
 use WP_Screen;
 use WP_User;
-use FDSUS\Lib\Exception;
 
 class EditSignupPage extends PageBase
 {
@@ -78,7 +81,14 @@ class EditSignupPage extends PageBase
             wp_die(esc_html__('You do not have sufficient permissions to add sign-ups.'));
         }
 
-        $task = new TaskModel(!empty($_GET['task']) ? (int)$_GET['task'] : $signup->post_parent);
+        if ($signup) {
+            if (!empty($_GET['task']) && (int)$_GET['task'] !== $signup->post_parent) {
+                wp_die(esc_html__('Task does not match the sign-up.', 'sign-up-sheets'));
+            }
+            $task = new TaskModel($signup->post_parent);
+        } else {
+            $task = new TaskModel(!empty($_GET['task']) ? (int)$_GET['task'] : 0);
+        }
         if (!$task->isValid()) {
             wp_die(__('Task invalid', 'sign-up-sheets'));
         }
@@ -105,17 +115,17 @@ class EditSignupPage extends PageBase
             $initial = new SignupFormInitialValues($sheet, $task, $signup, $_POST);
             $initialArray = $initial->get();
             $initialArray['user_id'] = isset($signup->dlssus_user_id) ? $signup->dlssus_user_id : '';
-            $states = new StatesModel;
+            $states = new StatesModel();
             $args = array(
-                'sheet'              => $sheet,
-                'task_id'            => $task->ID,
-                'signup_titles_str'  => '',
-                'initial'            => $initialArray,
-                'multi_tag'          => '',
-                'states'             => $states->get(),
-                'submit_button_text' => __('Submit', 'sign-up-sheets'),
-                'go_back_url'        => '',
-                'signup_link_hash'   => ''
+            'sheet'              => $sheet,
+            'task_id'            => $task->ID,
+            'signup_titles_str'  => '',
+            'initial'            => $initialArray,
+            'multi_tag'          => '',
+            'states'             => $states->get(),
+            'submit_button_text' => __('Submit', 'sign-up-sheets'),
+            'go_back_url'        => '',
+            'signup_link_hash'   => '',
             );
 
             $located = Id::getPluginPath() . 'theme-files' . DIRECTORY_SEPARATOR . 'fdsus' . DIRECTORY_SEPARATOR . 'sign-up-form.php';
@@ -126,14 +136,14 @@ class EditSignupPage extends PageBase
                 <div class="fdsus-edit-quick-info" role="group"
                      aria-label="<?php esc_attr_e('Sheet Quick Info', 'sign-up-sheets') ?>">
                     <span class="quick-info-item quick-info-id"><strong><?php
-                            esc_html_e('Sheet ID', 'sign-up-sheets')
-                            ?>: </strong> <code><?php echo $sheet->ID ?></code></span>
+                        esc_html_e('Sheet ID', 'sign-up-sheets')
+                    ?>: </strong> <code><?php echo $sheet->ID ?></code></span>
                     <?php do_action('fdsus_edit_sheet_quick_info', $sheet->getData()); ?>
                 </div>
 
                 <div class="postbox ">
                     <div class="postbox-header"><h2><?php
-                            esc_html_e('Sheet and Task Info', 'sign-up-sheets') ?></h2></div>
+                    esc_html_e('Sheet and Task Info', 'sign-up-sheets') ?></h2></div>
                     <div class="inside">
                         <dl>
                             <dt><?php esc_html_e('Sheet', 'sign-up-sheets'); ?>:</dt>
@@ -142,8 +152,8 @@ class EditSignupPage extends PageBase
                             <dt><?php esc_html_e('Date', 'sign-up-sheets'); ?>:</dt>
                             <dd>
                                 <?php echo(empty($sheet->dlssus_date)
-                                    ? esc_html__('N/A', 'sign-up-sheets')
-                                    : date(get_option('date_format'), strtotime($sheet->dlssus_date))
+                                ? esc_html__('N/A', 'sign-up-sheets')
+                                : date(get_option('date_format'), strtotime($sheet->dlssus_date))
                                 ); ?>
                             </dd>
 
@@ -175,7 +185,7 @@ class EditSignupPage extends PageBase
 
         Notice::instance();
 
-        switch($_GET['notice']) {
+        switch ($_GET['notice']) {
             case 'edited':
                 Notice::add('success', esc_html__('Sign-up updated.', 'sign-up-sheets'));
                 break;
@@ -183,7 +193,6 @@ class EditSignupPage extends PageBase
                 Notice::add('success', esc_html__('Sign-up added.', 'sign-up-sheets'));
                 break;
         }
-
     }
 
     /**
@@ -225,7 +234,7 @@ class EditSignupPage extends PageBase
         }
 
         try {
-            $signup->update(0, $_POST, true);
+            $signup->update(0, $_POST);
 
             $task = new TaskModel($signup->post_parent);
             $sheet = new SheetModel($task->post_parent);
@@ -234,7 +243,7 @@ class EditSignupPage extends PageBase
             if (is_array($missingFieldNames = SignupModel::validateRequiredFields($_POST, $sheet))) {
                 throw new Exception(
                     sprintf(
-                    /* translators: %s is replaced with a comma separated list of all missing required fields */
+                        /* translators: %s is replaced with a comma separated list of all missing required fields */
                         esc_html__('Please complete the following required fields: %s', 'sign-up-sheets'),
                         implode(', ', $missingFieldNames)
                     )
@@ -295,7 +304,7 @@ class EditSignupPage extends PageBase
             if (is_array($missingFieldNames = SignupModel::validateRequiredFields($_POST, $sheet))) {
                 throw new Exception(
                     sprintf(
-                    /* translators: %s is replaced with a comma separated list of all missing required fields */
+                        /* translators: %s is replaced with a comma separated list of all missing required fields */
                         esc_html__('Please complete the following required fields: %s', 'sign-up-sheets'),
                         implode(', ', $missingFieldNames)
                     )

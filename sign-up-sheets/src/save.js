@@ -22,10 +22,11 @@ import {useBlockProps} from '@wordpress/block-editor';
  *
  * @return {WPElement} Element to render.
  */
-export default function save({attributes}) {
+export default function save({attributes})
+{
     const blockProps = useBlockProps.save();
     const {RawHTML} = wp.element;
-    var myShortcode = '[sign_up_sheet' +
+    const myShortcode = '[sign_up_sheet' +
         ((attributes.id && attributes.id.length) ? ' id="' + attributes.id + '"' : '') +
         ((attributes.listTitle && attributes.listTitle.length) ? ' list_title="' + attributes.listTitle + '"' : '') +
         ((attributes.categorySlug && attributes.categorySlug.length) ? ' category_slug="' + attributes.categorySlug + '"' : '') +
@@ -34,5 +35,5 @@ export default function save({attributes}) {
 
     return <div{...blockProps}>
         <RawHTML>{myShortcode}</RawHTML>
-    </div>;
+    </div> ;
 }

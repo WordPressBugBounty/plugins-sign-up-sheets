@@ -1,21 +1,23 @@
 <?php
+
 /**
  * Sign-up Sheets Mail Class
  */
 
 namespace FDSUS\Controller;
 
-if (!defined('ABSPATH')) exit; // Exit if accessed directly
+if (!defined('ABSPATH')) {
+    exit; // Exit if accessed directly
+}
 
 use FDSUS\Model\Settings;
 use FDSUS\Model\Sheet as SheetModel;
-use FDSUS\Model\Task as TaskModel;
 use FDSUS\Model\Signup as SignupModel;
+use FDSUS\Model\Task as TaskModel;
 use WP_Error;
 
 class Mail
 {
-
     public $plain_blogname;
 
     public function __construct()
@@ -72,7 +74,7 @@ class Mail
         /**
          * Filter for mail subject
          *
-         * @param array       $headers
+         * @param string      $subject
          * @param SheetModel  $sheet
          * @param TaskModel   $task
          * @param SignupModel $signup
@@ -86,7 +88,7 @@ class Mail
         /**
          * Filter for mail message
          *
-         * @param array       $headers
+         * @param string      $message
          * @param SheetModel  $sheet
          * @param TaskModel   $task
          * @param SignupModel $signup
@@ -124,8 +126,12 @@ class Mail
         if (!$result) {
             global $ts_mail_errors;
             global $phpmailer;
-            if (!isset($ts_mail_errors)) $ts_mail_errors = array();
-            if (isset($phpmailer)) $ts_mail_errors[] = $phpmailer->ErrorInfo;
+            if (!isset($ts_mail_errors)) {
+                $ts_mail_errors = array();
+            }
+            if (isset($phpmailer)) {
+                $ts_mail_errors[] = $phpmailer->ErrorInfo;
+            }
             return new WP_Error(
                 'fdsus_mail_send',
                 esc_html__('Error sending email.', 'sign-up-sheets')
@@ -172,10 +178,10 @@ class Mail
         /**
          * Filter $signupDate in the mail dynamic content
          *
-         * @param string $signupDate
-         * @param array  $args
+         * @param string|null $signupDate
+         * @param array       $args
          *
-         * @return string
+         * @return string|null
          * @since 2.2
          */
         $signupDate = apply_filters('fdsus_mail_dynamic_content_signup_date', $signupDate, $args);

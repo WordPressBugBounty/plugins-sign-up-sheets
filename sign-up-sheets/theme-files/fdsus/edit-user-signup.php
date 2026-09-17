@@ -1,4 +1,5 @@
 <?php
+
 /**
  * The default template for displaying the signup edit form.
  *
@@ -11,7 +12,9 @@
  * @version     1.0.0 (template file version)
  */
 
-if (!defined('ABSPATH')) exit; // Exit if accessed directly
+if (!defined('ABSPATH')) {
+    exit; // Exit if accessed directly
+}
 
 get_header();
 fdsus_output_wrapper('start');

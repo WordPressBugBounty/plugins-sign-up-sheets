@@ -1,50 +1,58 @@
 <?php
+
 /**
  * Sign-up Model
  */
 
 namespace FDSUS\Model;
 
-if (!defined('ABSPATH')) exit; // Exit if accessed directly
+if (!defined('ABSPATH')) {
+    exit; // Exit if accessed directly
+}
 
 use FDSUS\Id;
 use FDSUS\Lib\Exception;
 use FDSUS\Model\Sheet as SheetModel;
 use FDSUS\Model\Signup as SignupModel;
 use FDSUS\Model\Task as TaskModel;
-use WP_Post;
 use WP_Error;
+use WP_Post;
 
 if (Id::isPro() && class_exists('FDSUSPRO\Model\Pro\Signup')) {
-    class SignupParent extends \FDSUSPRO\Model\Pro\Signup {}
+    class SignupParent extends \FDSUSPRO\Model\Pro\Signup
+    {
+    }
 } else {
-    class SignupParent extends SignupBase {}
+    class SignupParent extends SignupBase
+    {
+    }
 }
 
 /**
  * Class Signup
  *
- * @property int    ID
- * @property int    post_parent
- * @property string post_author
- * @property string post_date
- * @property string post_modified
- * @property string dlssus_firstname
- * @property string dlssus_lastname
- * @property string dlssus_email
- * @property string dlssus_phone
- * @property string dlssus_address
- * @property string dlssus_city
- * @property string dlssus_state
- * @property string dlssus_zip
- * @property int    dlssus_user_id
- * @property string dlssus_removal_token
- * @property string dlssus_reminded
+ * @property int $ID
+ * @property int $post_parent
+ * @property string $post_author
+ * @property string $post_date
+ * @property string $post_modified
+ * @property string $dlssus_firstname
+ * @property string $dlssus_lastname
+ * @property string $dlssus_email
+ * @property string $dlssus_phone
+ * @property string $dlssus_address
+ * @property string $dlssus_city
+ * @property string $dlssus_state
+ * @property string $dlssus_zip
+ * @property int $dlssus_user_id
+ * @property string $dlssus_removal_token
+ * @property string $dlssus_receipt_token
+ * @property string $dlssus_reminded
  */
 class Signup extends SignupParent
 {
     /** @var WP_Post */
-    protected $_data;
+    protected $wpPost;
 
     /** @var TaskModel Don't call directly, use getTask() instead */
     protected $task;
@@ -53,7 +61,7 @@ class Signup extends SignupParent
     private static $defaultBaseSlug = 'signup';
 
     /** @var string */
-    const POST_TYPE = 'dlssus_signup';
+    public const POST_TYPE = 'dlssus_signup';
 
     /**
      * Constructor
@@ -81,7 +89,7 @@ class Signup extends SignupParent
      */
     protected function init($signup)
     {
-        $this->_data = $this->get($signup);
+        $this->wpPost = $this->get($signup);
     }
 
     /**
@@ -177,7 +185,8 @@ class Signup extends SignupParent
         }
 
         // Check if already signed up for task by email address
-        if (!$bypassChecks
+        if (
+            !$bypassChecks
             && empty($fields['double_signup'])
             && $sheet->showEmail()
             && !empty($fields['signup_email'])
@@ -190,17 +199,17 @@ class Signup extends SignupParent
                 if (is_array($value)) {
                     foreach ($value as $v) {
                         $msg .= sprintf(
-                                '<input type="hidden" name="%s[]" value="%s" />',
-                                esc_attr($key),
-                                esc_attr($v)
-                            ) . PHP_EOL;
+                            '<input type="hidden" name="%s[]" value="%s" />',
+                            esc_attr($key),
+                            esc_attr($v)
+                        ) . PHP_EOL;
                     }
                 } else {
                     $msg .= sprintf(
-                            '<input type="hidden" name="%s" value="%s" />',
-                            esc_attr($key),
-                            esc_attr($value)
-                        ) . PHP_EOL;
+                        '<input type="hidden" name="%s" value="%s" />',
+                        esc_attr($key),
+                        esc_attr($value)
+                    ) . PHP_EOL;
                 }
             }
             reset($fields);
@@ -236,7 +245,9 @@ class Signup extends SignupParent
             throw new Exception(
                 sprintf(
                     /* translators: %s is replaced with the sign-up email */
-                    esc_html__('Error adding the sign-up for "%s"', 'sign-up-sheets'), esc_attr($cleanFields['email']))
+                    esc_html__('Error adding the sign-up for "%s"', 'sign-up-sheets'),
+                    esc_attr($cleanFields['email'])
+                )
                 . (($this->detailed_errors === true) ? '.. ' . print_r($signupId->get_error_message(), true) : '')
             );
         }
@@ -248,6 +259,7 @@ class Signup extends SignupParent
              * Action that runs after the signup is successfully added
              *
              * @param int $signupId
+             * @param int $taskId
              *
              * @api
              * @since 2.2
@@ -287,6 +299,7 @@ class Signup extends SignupParent
              * Action that runs after the signup is successfully deleted
              *
              * @param int $signupId
+             * @param int $taskId
              *
              * @api
              * @since 2.2.7
@@ -309,7 +322,6 @@ class Signup extends SignupParent
      *
      * @param int   $signupId     Set to "0" if already set when instantiated
      * @param array $fields       array of fields and values to insert
-     * @param int   $taskId
      * @param bool  $bypassChecks bypass general frontend checks like duplicate sign-ups
      *
      * @return int|bool
@@ -358,8 +370,9 @@ class Signup extends SignupParent
         if (empty($signupId || is_wp_error($signupId))) {
             throw new Exception(
                 sprintf(
-                /* translators: %s is replaced with the sign-up email */
-                    esc_html__('Error adding the sign-up for "%s"', 'sign-up-sheets'), esc_attr($cleanFields['email'])
+                    /* translators: %s is replaced with the sign-up email */
+                    esc_html__('Error adding the sign-up for "%s"', 'sign-up-sheets'),
+                    esc_attr($cleanFields['email'])
                 )
                 . (($this->detailed_errors === true && is_wp_error($signupId)) ? '.. ' . print_r($signupId->get_error_message(), true) : '')
             );
@@ -372,6 +385,7 @@ class Signup extends SignupParent
              * Action that runs after the signup is successfully added
              *
              * @param int $signupId
+             * @param int $taskId
              *
              * @api
              * @since 2.2
@@ -439,10 +453,11 @@ class Signup extends SignupParent
         $allowedMetaFields = array();
         foreach ($signupMetaFields as $field) {
             $slug = str_replace('-', '_', $field['slug']);
-            if (isset($fields[$slug])) {
-                $allowedMetaFields[Id::PREFIX . '_' . $slug] = $fields[$slug];
-            } elseif (!empty($field['value'])) {
+            if (!empty($field['value'])) {
+                // Server-generated value takes precedence
                 $allowedMetaFields[Id::PREFIX . '_' . $slug] = $field['value'];
+            } elseif (isset($fields[$slug])) {
+                $allowedMetaFields[Id::PREFIX . '_' . $slug] = $fields[$slug];
             }
         }
         reset($signupMetaFields);
@@ -505,6 +520,14 @@ class Signup extends SignupParent
             $post->dlssus_removal_token = 0;
         }
 
+        if (!isset($post->dlssus_removal_token_created)) {
+            $post->dlssus_removal_token_created = 0;
+        }
+
+        if (!isset($post->dlssus_receipt_token)) {
+            $post->dlssus_receipt_token = 0;
+        }
+
         // Meta fields
         foreach ($metaFields as $key => $value) {
             if (strpos($key, Id::PREFIX . '_') === 0) {
@@ -536,7 +559,7 @@ class Signup extends SignupParent
      */
     public function getData()
     {
-        return $this->_data;
+        return $this->wpPost;
     }
 
     /**
@@ -546,7 +569,7 @@ class Signup extends SignupParent
      */
     public function isValid()
     {
-        return is_object($this->_data);
+        return is_object($this->wpPost);
     }
 
     /**
@@ -573,7 +596,8 @@ class Signup extends SignupParent
         }
 
         // Can edit their own sign-ups
-        if ((get_current_user_id() === $this->dlssus_user_id || get_current_user_id() === (int)$this->post_author)
+        if (
+            (get_current_user_id() === $this->dlssus_user_id || get_current_user_id() === (int)$this->post_author)
             && current_user_can($signupCaps->get('edit_posts'))
         ) {
             return true;
@@ -597,7 +621,8 @@ class Signup extends SignupParent
         }
 
         // Can edit their own sign-ups
-        if ((get_current_user_id() === $this->dlssus_user_id || get_current_user_id() === (int)$this->post_author)
+        if (
+            (get_current_user_id() === $this->dlssus_user_id || get_current_user_id() === (int)$this->post_author)
             && current_user_can($signupCaps->get('delete_posts'))
         ) {
             return true;
@@ -621,7 +646,8 @@ class Signup extends SignupParent
         if ($sheet->isPhoneRequired() && empty($fields['signup_phone'])) {
             $missingFieldNames['phone'] = esc_html__('Phone', 'sign-up-sheets');
         }
-        if ($sheet->isAddressRequired()
+        if (
+            $sheet->isAddressRequired()
             && (empty($fields['signup_address'])
                 || empty($fields['signup_city'])
                 || empty($fields['signup_state'])
@@ -653,13 +679,13 @@ class Signup extends SignupParent
      */
     public function __get($name)
     {
-        if (is_object($this->_data) && property_exists($this->_data, $name)) {
+        if (is_object($this->wpPost) && property_exists($this->wpPost, $name)) {
             // Clean Int
             if (in_array($name, array('ID', 'post_parent', 'dlssus_user_id'))) {
-                return (int)$this->_data->$name;
+                return (int)$this->wpPost->$name;
             }
 
-            return $this->_data->$name;
+            return $this->wpPost->$name;
         }
 
         return null;
@@ -673,6 +699,6 @@ class Signup extends SignupParent
      */
     public function __isset($name)
     {
-        return isset($this->_data->$name);
+        return isset($this->wpPost->$name);
     }
 }

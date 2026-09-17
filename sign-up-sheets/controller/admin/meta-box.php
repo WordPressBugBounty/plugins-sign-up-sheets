@@ -1,4 +1,5 @@
 <?php
+
 /**
  * Admin Custom MetaBox
  *
@@ -42,7 +43,9 @@
 
 namespace FDSUS\Controller\Admin;
 
-if (!defined('ABSPATH')) exit; // Exit if accessed directly
+if (!defined('ABSPATH')) {
+    exit; // Exit if accessed directly
+}
 
 class MetaBox
 {
@@ -87,20 +90,21 @@ class MetaBox
      */
     public function addFromAction($args)
     {
-        /**
-         * @var int|bool $id
-         * @var string   $title
-         * @var array    $options
-         */
         extract(
             shortcode_atts(
                 array(
                     'id'      => '',
                     'title'   => '',
                     'options' => array(),
-                ), $args
+                ),
+                $args
             )
         );
+
+        /**
+         * Variables extracted from $this->options:
+         * $id, $title, $options
+         */
 
         add_meta_box(
             $id,
@@ -121,9 +125,11 @@ class MetaBox
      */
     public function content($noidea, $callbackData)
     {
-        if (!empty($callbackData['args'])
+        if (
+            !empty($callbackData['args'])
             && !empty($callbackData['args']['options'])
-            && !is_array($callbackData['args']['options'])) {
+            && !is_array($callbackData['args']['options'])
+        ) {
             return;
         }
         ?>
@@ -140,8 +146,10 @@ class MetaBox
                 $labelFor = !empty($o['name']) ? ' for="' . esc_attr($o['name']) . '"' : '';
                 $labelId = !empty($o['name']) ? ' id="' . esc_attr($o['name']) . '-label"' : '';
                 ?>
-                <tr<?php if (!empty($o['class'])) echo ' class="' . esc_attr($o['class']) . '"'; ?>>
-                    <?php if ($o['label'] !== false): ?>
+                <tr<?php if (!empty($o['class'])) {
+                    echo ' class="' . esc_attr($o['class']) . '"';
+                   } ?>>
+                    <?php if ($o['label'] !== false) : ?>
                         <th scope="row"<?php echo $thRowspan ?>>
                             <label <?php echo $labelFor ?> <?php echo $labelId ?>>
                             <?php echo wp_kses_post($o['label']); ?></label>:
@@ -205,7 +213,7 @@ class MetaBox
                 break;
             case 'checkbox':
                 echo '<input type="checkbox" id="' . esc_attr($o['name']) . '" name="' . esc_attr($o['name'])
-                    . '" value="true"'.(($value === 'true') ? ' checked="checked"' : '')
+                    . '" value="true"' . (($value === 'true') ? ' checked="checked"' : '')
                     . $disabled . $ariaLabelledby . $ariaDescribedby . '>';
                 break;
             case 'checkboxes':
@@ -256,8 +264,9 @@ class MetaBox
                 echo '</select>';
                 break;
             case 'multiselect':
-                echo '<select multiple="multiple" class="chosen-select" id="' . esc_attr($o['name']) . '" name=" '
-                    . esc_attr($o['name']) . '[]"' . $disabled . $ariaLabelledby . $ariaDescribedby . '>';
+                echo '<select multiple="multiple" id="' . esc_attr($o['name']) . '" name="'
+                    . esc_attr($o['name']) . '[]" class="dlsmb-enhanced-select" data-dlsmb-ui="tom"'
+                    . $disabled . $ariaLabelledby . $ariaDescribedby . '>';
                 foreach ($o['options'] as $k => $v) {
                     $selected = (is_array($value) && in_array($k, $value)) ? ' selected="selected"' : '';
                     echo '<option value="' . esc_attr($k) . '"' . $selected . '>' . esc_html($v) . '</option>';
@@ -276,12 +285,26 @@ class MetaBox
                 );
                 break;
             case 'repeater':
+                // Only render table if there are values, or if adding is allowed
+                $allowAdd = !isset($o['repeater_allow_add']) ? true : (bool)$o['repeater_allow_add'];
+
+                // Always render optional note, even if no table will be shown
+                if (!empty($o['note_before'])) {
+                    echo wp_kses_post($o['note_before']);
+                }
+
+                if (!$allowAdd && (empty($value) || !is_array($value) || count($value) === 0)) {
+                    // Close the current cell and output an empty cell to keep layout consistent
+                    echo '</td><tr' . (!empty($o['class']) ? ' class="' . esc_attr($o['class']) . '"' : '') . '><td colspan="2"></td>';
+                    break;
+                }
+
                 echo '</td><tr' . (!empty($o['class']) ? ' class="' . esc_attr($o['class']) . '"' : '') . '><td colspan="2"><table class="dls-sus-repeater">';
 
                 echo '<tr>';
                 if (!empty($o['options'])) {
-                    foreach ($o['options'] AS $k=>$v) {
-                        $description = (!empty($v['note'])) ? ' <span class="description">'.$v['note'].'</span>' : null;
+                    foreach ($o['options'] as $k => $v) {
+                        $description = (!empty($v['note'])) ? ' <span class="description">' . wp_kses_post($v['note']) . '</span>' : null;
 
                         echo sprintf(
                             '<th class="%1$s_%2$s"><label for="%1$s" id="%1$s_%2$s-label">%3$s</label></th>',
@@ -294,7 +317,7 @@ class MetaBox
                                         'class' => array(),
                                         'id' => array(),
                                         'aria-describedby' => array(),
-                                    )
+                                    ),
                                 )
                             )
                         );
@@ -320,21 +343,24 @@ class MetaBox
                     }
                 }
 
-                echo '<tr>';
-                if (!empty($o['options'])) {
-                    foreach ($o['options'] as $k => $v) {
-                        echo '<td class="' . esc_attr($o['name']) . '_' . esc_attr($k) . '">';
-                        if (empty($v['aria-labelledby'])) {
-                            $v['aria-labelledby'] = $o['name'] . '_' . $k . '-label';
+                // Only render the trailing blank add row if allowed (default true)
+                if ($allowAdd) {
+                    echo '<tr>';
+                    if (!empty($o['options'])) {
+                        foreach ($o['options'] as $k => $v) {
+                            echo '<td class="' . esc_attr($o['name']) . '_' . esc_attr($k) . '">';
+                            if (empty($v['aria-labelledby'])) {
+                                $v['aria-labelledby'] = $o['name'] . '_' . $k . '-label';
+                            }
+                            if (!isset($val_k)) {
+                                $val_k = 0;
+                            }
+                            $this->displayFieldByType($v, $o['name'] . '[' . ($val_k + 1) . ']');
+                            echo '</td>';
                         }
-                        if (!isset($val_k)) {
-                            $val_k = 0;
-                        }
-                        $this->displayFieldByType($v, $o['name'] . '[' . ($val_k + 1) . ']');
-                        echo '</td>';
                     }
+                    echo '</tr>';
                 }
-                echo '</tr>';
                 echo '</table>';
         }
     }

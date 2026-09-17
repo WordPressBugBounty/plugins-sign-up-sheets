@@ -1,4 +1,5 @@
 <?php
+
 /**
  * Database queries and actions
  *
@@ -7,7 +8,9 @@
 
 namespace FDSUS\Model;
 
-if (!defined('ABSPATH')) exit; // Exit if accessed directly
+if (!defined('ABSPATH')) {
+    exit; // Exit if accessed directly
+}
 
 use FDSUS\Id;
 use FDSUS\Model\Sheet as SheetModel;
@@ -18,6 +21,9 @@ use WP_Error;
 use WP_Post;
 use wpdb;
 
+/**
+ * @deprecated Use Base class for common methods or proper model classes for specific functionality
+ */
 class Data extends Base
 {
     public $err;
@@ -43,7 +49,8 @@ class Data extends Base
         }
 
         $was_array = is_array($posts);
-        if (is_a($posts, '\WP_Post')
+        if (
+            is_a($posts, '\WP_Post')
             || is_a($posts, '\FDSUS\Model\Task')
             || is_a($posts, '\FDSUS\Model\Signup')
         ) {
@@ -52,14 +59,11 @@ class Data extends Base
 
         // Add additional fields
         foreach ($posts as $postKey => $post) {
-
             $metaFields = get_post_custom($post->ID);
 
             switch ($post->post_type) {
-
                 // Task
                 case TaskModel::POST_TYPE:
-
                     // Set sort if not already
                     if (!isset($posts[$postKey]->dlssus_sort)) {
                         $posts[$postKey]->dlssus_sort = 0;
@@ -91,20 +95,21 @@ class Data extends Base
                             $parentSheetUseTaskDate != "true"
                             &&
                             ((strtotime($parentSheetEndDate) + 864000) > current_time('timestamp')
-                                || empty($parentSheetEndDate))
+                                || $parentSheetEndDate === '')
                         )
                     ) {
                         $posts[$postKey]->dlssus_is_active = true;
                     }
                     break;
 
-                // Signup
+                    // Signup
                 case SignupModel::POST_TYPE:
-
                     if (!isset($posts[$postKey]->dlssus_removal_token)) {
                         $posts[$postKey]->dlssus_removal_token = 0;
                     }
-
+                    if (!isset($posts[$postKey]->dlssus_receipt_token)) {
+                        $posts[$postKey]->dlssus_receipt_token = 0;
+                    }
             }
 
             // Meta fields
@@ -113,7 +118,6 @@ class Data extends Base
                     $posts[$postKey]->{$key} = current($value);
                 }
             }
-
         }
         reset($posts);
 
@@ -159,12 +163,32 @@ class Data extends Base
             return array();
         }
 
+        // Verify the parent sheet exists and is visible to the current user.
+        // Published sheets are public; private sheets require the plugin's
+        // own read-private capability, matching SheetBase::isVisibleOnFrontend().
+        $sheet = get_post($sheet_id);
+        if (!$sheet || $sheet->post_type !== SheetModel::POST_TYPE) {
+            return array();
+        }
+        $sheetCaps = new Capabilities(SheetModel::POST_TYPE);
+        if (
+            $sheet->post_status !== 'publish'
+            && (
+                $sheet->post_status !== 'private'
+                || !current_user_can($sheetCaps->get('read_private_posts'))
+            )
+        ) {
+            return array();
+        }
+
         $args = array(
             'posts_per_page' => -1,
             'post_type' => TaskModel::POST_TYPE,
             'post_parent' => $sheet_id,
             'post_status' => 'publish',
-            'suppress_filters' => true,
+            // get_posts() defaults suppress_filters to true; set it to false
+            // explicitly so visibility hooks on posts_where etc. still apply.
+            'suppress_filters' => false,
         );
         $tasks = get_posts($args);
 
@@ -205,12 +229,35 @@ class Data extends Base
             return array();
         }
 
+        // Verify the parent task and its sheet exist and are visible to the
+        // current user, same rule as get_tasks() above.
+        $task = get_post($task_id);
+        if (!$task || $task->post_type !== TaskModel::POST_TYPE) {
+            return array();
+        }
+        $sheet = get_post($task->post_parent);
+        if (!$sheet || $sheet->post_type !== SheetModel::POST_TYPE) {
+            return array();
+        }
+        $sheetCaps = new Capabilities(SheetModel::POST_TYPE);
+        if (
+            $sheet->post_status !== 'publish'
+            && (
+                $sheet->post_status !== 'private'
+                || !current_user_can($sheetCaps->get('read_private_posts'))
+            )
+        ) {
+            return array();
+        }
+
         $args = array(
             'posts_per_page' => -1,
             'post_type' => SignupModel::POST_TYPE,
             'post_parent' => $task_id,
             'post_status' => 'publish',
-            'suppress_filters' => true,
+            // get_posts() defaults suppress_filters to true; set it to false
+            // explicitly so visibility hooks on posts_where etc. still apply.
+            'suppress_filters' => false,
             'orderby' => 'date, ID',
             'order' => 'ASC',
         );
@@ -260,10 +307,11 @@ class Data extends Base
             }
         }
 
-        if ($single)
+        if ($single) {
             return '';
-        else
+        } else {
             return array();
+        }
     }
 
     /**
@@ -306,8 +354,9 @@ class Data extends Base
         if (empty($prevValue)) {
             $old_value = $this->getTermMeta($termId, $metaKey);
             if (count($old_value) == 1) {
-                if ($old_value[0] === $metaValue)
+                if ($old_value[0] === $metaValue) {
                     return false;
+                }
             }
         }
 
@@ -322,9 +371,13 @@ class Data extends Base
         }
 
         $result = $this->wpdb->update($table, $data, $where);
-        if (!$result) return false;
+        if (!$result) {
+            return false;
+        }
 
         wp_cache_delete($termId, $metaType . '_meta');
+
+        return $result;
     }
 
     /**
@@ -343,20 +396,25 @@ class Data extends Base
     {
         $table = $this->wpdb->prefix . Id::PREFIX . '_termmeta';
 
-        if ($unique && $this->wpdb->get_var($this->wpdb->prepare(
+        if (
+            $unique && $this->wpdb->get_var($this->wpdb->prepare(
                 "SELECT COUNT(*) FROM $table WHERE meta_key = %s AND term_id = %d",
-                $metaKey, $termId))
-        )
+                $metaKey,
+                $termId
+            ))
+        ) {
             return false;
+        }
 
         $result = $this->wpdb->insert($table, array(
             'term_id' => $termId,
             'meta_key' => $metaKey,
-            'meta_value' => $metaValue
+            'meta_value' => $metaValue,
         ));
 
-        if (!$result)
+        if (!$result) {
             return false;
+        }
 
         $mid = (int)$this->wpdb->insert_id;
         return $mid;
@@ -374,7 +432,7 @@ class Data extends Base
      * @return array|false Metadata cache for the specified objects, or false on failure.
      * @todo update to be able to use core termmeta functions for WP v4.4+
      */
-    function updateTermMetaCache($objectIds)
+    public function updateTermMetaCache($objectIds)
     {
         global $wpdb;
         $table = $this->wpdb->prefix . Id::PREFIX . '_termmeta';
@@ -396,14 +454,16 @@ class Data extends Base
         $cache = array();
         foreach ($objectIds as $id) {
             $cachedObject = wp_cache_get($id, $cacheKey);
-            if (false === $cachedObject)
+            if (false === $cachedObject) {
                 $ids[] = $id;
-            else
+            } else {
                 $cache[$id] = $cachedObject;
+            }
         }
 
-        if (empty($ids))
+        if (empty($ids)) {
             return $cache;
+        }
 
         // Get meta info
         $id_list = join(',', $ids);
@@ -421,10 +481,12 @@ class Data extends Base
                 $mval = $metarow['meta_value'];
 
                 // Force subkeys to be array type:
-                if (!isset($cache[$mpid]) || !is_array($cache[$mpid]))
+                if (!isset($cache[$mpid]) || !is_array($cache[$mpid])) {
                     $cache[$mpid] = array();
-                if (!isset($cache[$mpid][$mkey]) || !is_array($cache[$mpid][$mkey]))
+                }
+                if (!isset($cache[$mpid][$mkey]) || !is_array($cache[$mpid][$mkey])) {
                     $cache[$mpid][$mkey] = array();
+                }
 
                 // Add a value to the current pid/key:
                 $cache[$mpid][$mkey][] = $mval;
@@ -432,8 +494,9 @@ class Data extends Base
         }
 
         foreach ($ids as $id) {
-            if (!isset($cache[$id]))
+            if (!isset($cache[$id])) {
                 $cache[$id] = array();
+            }
             wp_cache_add($id, $cache[$id], $cacheKey);
         }
 
@@ -448,14 +511,14 @@ class Data extends Base
      *
      * @return WP_Error
      */
-    public function err( $code, $message ) {
-        if ( ! empty( $this->err ) && is_wp_error( $this->err ) ) {
-            $this->err->add( $code, $message );
+    public function err($code, $message)
+    {
+        if (! empty($this->err) && is_wp_error($this->err)) {
+            $this->err->add($code, $message);
         } else {
-            $this->err = new WP_Error( $code, $message );
+            $this->err = new WP_Error($code, $message);
         }
 
         return $this->err;
     }
-
 }

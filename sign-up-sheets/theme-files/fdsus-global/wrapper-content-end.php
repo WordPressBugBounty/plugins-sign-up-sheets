@@ -1,4 +1,5 @@
 <?php
+
 /**
  * Content wrappers
  *
@@ -11,7 +12,9 @@
  * @version     1.0.0 (template file version)
  */
 
-if (!defined('ABSPATH')) exit; // Exit if accessed directly
+if (!defined('ABSPATH')) {
+    exit; // Exit if accessed directly
+}
 
 $template = strtolower(get_option('template'));
 
@@ -20,7 +23,7 @@ switch ($template) {
         echo '</div><!-- .post-inner -->';
         break;
 
-    // 3rd Party
+        // 3rd Party
     case 'virtue':
         echo '</div><!-- .col-lg-9 -->';
         break;

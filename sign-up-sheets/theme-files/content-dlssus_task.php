@@ -1,4 +1,5 @@
 <?php
+
 /**
  * The default template for displaying content
  *
@@ -13,9 +14,23 @@
  * @version     1.1.1 (template file version)
  */
 
-if (!defined('ABSPATH')) exit; // Exit if accessed directly
+if (!defined('ABSPATH')) {
+    exit; // Exit if accessed directly
+}
 ?>
 
-<?php echo do_shortcode(
-    '[sign_up_form task_ids=' . implode(',', array_map('intval', (array)$_GET['task_id'])) . ']'
-); ?>
+<?php
+$currentSheetId = get_the_ID();
+$taskIds = array_filter(
+    array_map('intval', (array) $_GET['task_id']),
+    function ($taskId) use ($currentSheetId) {
+        $task = new \FDSUS\Model\Task($taskId);
+        return $task->isValid() && (int) $task->post_parent === (int) $currentSheetId;
+    }
+);
+
+if (empty($taskIds)) {
+    echo '<p>' . esc_html__('No Sign-up Form Found.', 'sign-up-sheets') . '</p>';
+} else {
+    echo do_shortcode('[sign_up_form task_ids=' . implode(',', $taskIds) . ']');
+}

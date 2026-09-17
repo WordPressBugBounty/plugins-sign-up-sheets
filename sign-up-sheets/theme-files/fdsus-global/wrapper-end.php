@@ -1,4 +1,5 @@
 <?php
+
 /**
  * Content wrappers
  *
@@ -11,7 +12,9 @@
  * @version     1.0.0 (template file version)
  */
 
-if (!defined('ABSPATH')) exit; // Exit if accessed directly
+if (!defined('ABSPATH')) {
+    exit; // Exit if accessed directly
+}
 
 $template = strtolower(get_option('template'));
 
@@ -51,9 +54,9 @@ switch ($template) {
         get_template_part('template-parts/footer-menus-widgets');
         break;
 
-    // 3rd Party
+        // 3rd Party
     case 'divi':
-        if (!et_builder_is_product_tour_enabled()):
+        if (!et_builder_is_product_tour_enabled()) :
             echo '</div> <!-- #left-area -->';
             get_sidebar();
             echo '</div> <!-- #content-area --></div> <!-- .container -->';
@@ -86,7 +89,7 @@ switch ($template) {
         echo '</div><!-- #content -->';
         break;
 
-    // Default
+        // Default
     default:
         echo '</main></div>';
         break;

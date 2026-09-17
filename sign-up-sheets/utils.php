@@ -1,11 +1,16 @@
 <?php
+
 /**
  * Utility functions for Sign-up Sheets
  */
 
+declare(strict_types=1);
+
 namespace FDSUS;
 
-if (!defined('ABSPATH')) exit; // Exit if accessed directly
+if (!defined('ABSPATH')) {
+    exit; // Exit if accessed directly
+}
 
 class Utils
 {
@@ -18,7 +23,7 @@ class Utils
     public static function safeMaybeUnserialize($data)
     {
         if (is_serialized($data)) {
-            return @unserialize($data, ['allowed_classes' => false]);
+            return @unserialize($data, array('allowed_classes' => false));
         }
         return $data;
     }

@@ -4,7 +4,7 @@
  * Initializes map in the admin edit area.
  * var dlsmbGoogleApiKey passed in by function addMapJs() in meta-boxes.php
  */
-jQuery.getScript("https://maps.googleapis.com/maps/api/js?&key="+dlsmbGoogleApiKey+"&libraries=places", function () {
+jQuery.getScript("https://maps.googleapis.com/maps/api/js?&key=" + dlsmbGoogleApiKey + "&libraries=places", function () {
 
     if (jQuery('ul#geoData span#location').html()) {
         var latitude = parseFloat(document.getElementById('lat').innerHTML);
@@ -33,17 +33,17 @@ jQuery.getScript("https://maps.googleapis.com/maps/api/js?&key="+dlsmbGoogleApiK
         draggable: true,
     });
 
-    google.maps.event.addListener(marker, 'dragend', function(event) {
+    google.maps.event.addListener(marker, 'dragend', function (event) {
 
-        var latlon = new google.maps.LatLng(this.getPosition().lat(), this.getPosition().lng());        
+        var latlon = new google.maps.LatLng(this.getPosition().lat(), this.getPosition().lng());
         var geocoder = new google.maps.Geocoder();
-        
-        geocoder.geocode({ 'latLng' : latlon }, function( results, status ){
+
+        geocoder.geocode({ 'latLng' : latlon }, function ( results, status ) {
 
             var location = results[0];
-            
+
             // update input
-            jQuery('#searchInput').val( location.formatted_address ).trigger('change');
+            jQuery('#searchInput').val(location.formatted_address).trigger('change');
 
             //update info box
             infowindow.setContent('<div><strong>' + location.formatted_address + '</strong><br>');
@@ -63,7 +63,7 @@ jQuery.getScript("https://maps.googleapis.com/maps/api/js?&key="+dlsmbGoogleApiK
         });
     });
 
-    autocomplete.addListener('place_changed', function() {
+    autocomplete.addListener('place_changed', function () {
         infowindow.close();
         marker.setVisible(false);
         var place = autocomplete.getPlace();
@@ -71,7 +71,7 @@ jQuery.getScript("https://maps.googleapis.com/maps/api/js?&key="+dlsmbGoogleApiK
             window.alert("Autocomplete's returned place contains no geometry");
             return;
         }
-  
+
         // If the place has a geometry, then present it on a map.
         if (place.geometry.viewport) {
             map.fitBounds(place.geometry.viewport);
@@ -81,7 +81,7 @@ jQuery.getScript("https://maps.googleapis.com/maps/api/js?&key="+dlsmbGoogleApiK
         }
         marker.setPosition(place.geometry.location);
         marker.setVisible(true);
-    
+
         var address = '';
         if (place.address_components) {
             address = [
@@ -90,10 +90,10 @@ jQuery.getScript("https://maps.googleapis.com/maps/api/js?&key="+dlsmbGoogleApiK
               (place.address_components[2] && place.address_components[2].short_name || '')
             ].join(' ');
         }
-    
+
         infowindow.setContent('<div><strong>' + place.name + '</strong><br>' + address);
         infowindow.open(map, marker);
-      
+
         document.getElementById('location').innerHTML = place.formatted_address;
         document.getElementById('lat').innerHTML = place.geometry.location.lat();
         document.getElementById('lon').innerHTML = place.geometry.location.lng();

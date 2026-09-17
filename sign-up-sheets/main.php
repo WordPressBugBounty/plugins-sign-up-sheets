@@ -1,26 +1,29 @@
 <?php
+
 /**
  * Main initialization class
  */
 
 namespace FDSUS;
 
-if (!defined('ABSPATH')) exit; // Exit if accessed directly
+if (!defined('ABSPATH')) {
+    exit; // Exit if accessed directly
+}
 
-use FDSUS\Lib\Dls\Notice;
-use FDSUS\Model\Settings;
-use wpdb;
 use FDSUS\Id as Id;
+use FDSUS\Lib\Dls\Notice;
 use FDSUS\Model\Data;
-use FDSUS\Model\Sheet as SheetModel;
 use FDSUS\Model\DbUpdate;
+use FDSUS\Model\Settings;
+use FDSUS\Model\Sheet as SheetModel;
+use wpdb;
 
 /**
  * Autoloader
  *
  * @param string $className
  */
-if (!function_exists('\FDSUS\fdsusAutoloader')):
+if (!function_exists('\FDSUS\fdsusAutoloader')) :
     function fdsusAutoloader($className)
     {
         $classesDir = '';
@@ -30,6 +33,14 @@ if (!function_exists('\FDSUS\fdsusAutoloader')):
             $classesDir = realpath(plugin_dir_path(__FILE__)) . DIRECTORY_SEPARATOR;
             $classFile = str_replace(__NAMESPACE__ . '/', '', str_replace('\\', '/', $className)) . '.php';
             $classFile = strtolower(preg_replace('/\B([A-Z])/', '-$1', $classFile)); // add hyphen before uppercase classes then convert to all lowercase
+
+            $fullPath = $classesDir . $classFile;
+            // Verify resolved path is contained within plugin directory (rejects parent-directory traversal)
+            $resolvedDir = realpath(dirname($fullPath));
+            if ($resolvedDir === false || strpos($resolvedDir . DIRECTORY_SEPARATOR, $classesDir) !== 0) {
+                error_log('Autoloader rejected out-of-bounds path: ' . $className);
+                return;
+            }
         }
 
         if ($classesDir && $classFile) {
@@ -44,7 +55,7 @@ if (!function_exists('\FDSUS\fdsusAutoloader')):
     spl_autoload_register('\FDSUS\fdsusAutoloader');
 endif;
 
-if (!function_exists('\FDSUS\fdsusIsFallbackPlugin')):
+if (!function_exists('\FDSUS\fdsusIsFallbackPlugin')) :
     function fdsusIsFallbackPlugin()
     {
         return dirname(__FILE__) !== dirname(WP_PLUGIN_DIR . DIRECTORY_SEPARATOR . Id::getPluginBasename('free'));
@@ -58,16 +69,17 @@ if (
     (
         empty(Id::version('pro'))
         || fdsusIsFallbackPlugin()
-        || (!empty(Id::version('free')) && !empty(Id::version('pro'))
+        || (
+            !empty(Id::version('free')) && !empty(Id::version('pro'))
             && version_compare(Id::version('free'), Id::version('pro'), '==')
             && !class_exists('\FDSUS\Main')
         )
     )
     && !class_exists('\FDSUS\Main')
-):
+) :
 
-    class Main {
-
+    class Main
+    {
         /** @var wpdb */
         public $wpdb;
 
@@ -83,14 +95,14 @@ if (
         public function __construct()
         {
             /**
-             * Disables the migration process for the plugin
-             *
-             * @var bool
+             * Disable 2.0 to 2.1 migration
              *
              * @api
              * @since 2.2.7
              */
+            // phpcs:ignore Generic.NamingConventions.UpperCaseConstantName.ConstantNotUpperCase
             if (!defined('FDSUS_DISABLE_MIGRATE_2_0_to_2_1')) {
+                // phpcs:ignore Generic.NamingConventions.UpperCaseConstantName.ConstantNotUpperCase
                 define('FDSUS_DISABLE_MIGRATE_2_0_to_2_1', false);
             }
 
@@ -112,6 +124,7 @@ if (
                 new \FDSUS\Controller\Admin();
                 new \FDSUS\Controller\Admin\Dashboard();
                 new \FDSUS\Controller\Admin\Settings();
+                new \FDSUS\Controller\Admin\SettingsModern();
                 new \FDSUS\Controller\Admin\Help();
                 new \FDSUS\Controller\Admin\ManageSignups();
                 new \FDSUS\Controller\Admin\EditSheet();
@@ -176,7 +189,7 @@ if (
         /**
          * Register plugin css and js files
          */
-        function add_css_and_js_to_frontend()
+        public function add_css_and_js_to_frontend()
         {
             // Pull pro or free
             $pluginPath = WP_PLUGIN_DIR . DIRECTORY_SEPARATOR . (Id::getPluginBasename());
@@ -194,9 +207,9 @@ if (
 
             wp_register_style(
                 Id::PREFIX . '-style',
-                plugins_url('css/style.css', $pluginPath),
+                plugins_url($path = 'css/style.css', $pluginPath),
                 array(),
-                Id::version()
+                Id::assetVersion($path)
             );
 
             $mainSusDeps = array();
@@ -207,9 +220,9 @@ if (
 
             wp_register_script(
                 'dlssus-js',
-                plugins_url('js/dist/main.min.js', $pluginPath),
+                plugins_url($path = 'js/dist/main.min.js', $pluginPath),
                 $mainSusDeps,
-                Id::version()
+                Id::assetVersion($path)
             );
 
             $inlineScriptArray = array(
@@ -226,7 +239,9 @@ if (
             $inlineScriptArray = apply_filters('fdsus_add_inline_script_array', $inlineScriptArray);
 
             wp_add_inline_script(
-                'dlssus-js', 'const FDSUS = ' . json_encode($inlineScriptArray), 'before'
+                'dlssus-js',
+                'const FDSUS = ' . json_encode($inlineScriptArray),
+                'before'
             );
 
             // Enqueue to sheet page
@@ -247,7 +262,7 @@ if (
          *
          * @return array
          */
-        function add_rewrite_rules($aRules)
+        public function add_rewrite_rules($aRules)
         {
             $sheetSlug = SheetModel::getBaseSlug();
             $new1       = array($sheetSlug . '/(.+?)/(.+?)/?$' => 'index.php?dlssus_sheet=$matches[1]&dlssus_task=$matches[2]');
@@ -318,20 +333,20 @@ if (
          */
         public function enqueueAdminScripts(): void
         {
-            $stylePath = plugins_url('css/admin.css', __FILE__);
-
             // Register stylesheet
             wp_register_style(
                 'fdsus-admin',
-                $stylePath,
+                plugins_url($path = 'css/admin.css', __FILE__),
                 array(),
-                Id::version('free')
+                Id::assetVersion($path, Id::version('free'))
             );
         }
-
     }
 
     $fdsus = new Main();
     require_once dirname(__FILE__) . DIRECTORY_SEPARATOR . 'template-tags.php';
 
+    if (defined('WP_CLI') && WP_CLI) {
+        \WP_CLI::add_command('sus', \FDSUS\Controller\Cli::class);
+    }
 endif;

@@ -1,11 +1,14 @@
 <?php
+
 /**
  * Admin Page: Help
  */
 
 namespace FDSUS\Controller\Admin;
 
-if (!defined('ABSPATH')) exit; // Exit if accessed directly
+if (!defined('ABSPATH')) {
+    exit; // Exit if accessed directly
+}
 
 use FDSUS\Id;
 use FDSUS\Model\Capabilities;
@@ -68,8 +71,9 @@ class Help
         ';
 
         if (is_wp_error($mail_result)) {
+            $escaped_errors = array_map('esc_html', $mail_result->get_error_messages());
             echo '<div class="error"><p>'
-                . implode('</p></div><div class="error"><p>', $mail_result->get_error_messages())
+                . implode('</p></div><div class="error"><p>', $escaped_errors)
                 . '</p></div>';
         } elseif ($mail_result === true) {
             echo '<div class="updated"><p>' . esc_html__('Test email successfully sent by WordPress.', 'sign-up-sheets') . '</p></div>';
@@ -99,7 +103,7 @@ class Help
                     case 'dls_sus_recaptcha_public_key':
                     case 'dls_sus_recaptcha_private_key':
                         break;
-                    // Multi-line
+                        // Multi-line
                     case 'dls_sus_email_message':
                     case 'dls_sus_reminder_email_message':
                     case 'dls_sus_removed_email_message':
@@ -110,7 +114,7 @@ class Help
                         $sus_options_display['multiline'] .= "\n# " . str_replace('dls_sus_', '', $key) . PHP_EOL
                             . print_r(Utils::safeMaybeUnserialize($value), true) . PHP_EOL;
                         break;
-                    // One-line
+                        // One-line
                     default:
                         $sus_options['oneline'][$key] = $value;
                         $sus_options_display['oneline'] .= str_replace('dlssus_', '', str_replace('dls_sus_', '', $key))
@@ -142,21 +146,21 @@ class Help
         ?>
 
         <h3><?php esc_html_e('System Information', 'sign-up-sheets') ?></h3>
-        <p><?php echo sprintf('%s <strong><a href="%s">%s</a></strong>',
+        <p><?php
+            echo sprintf(
+                '%s <strong><a href="%s">%s</a></strong>',
                 esc_html__(
                     'We may request this information to help us troubleshoot your support request. You can now find this under',
                     'sign-up-sheets'
                 ),
                 esc_url(admin_url('site-health.php?tab=debug')),
                 esc_html__('Tools > Site Health > Info', 'sign-up-sheets')
-            ) ?></p>
+            )
+            ?></p>
         <textarea readonly="readonly" class="dls-sus-system-info" rows="1" onclick="this.focus(); this.select();"><?php esc_html_e('System information has moved to Tools > Site Health > Info', 'sign-up-sheets') ?></textarea>
 
         <?php
-        $from = get_option('dls_sus_email_from');
-        if (empty($from)) {
-            $from = get_bloginfo('admin_email');
-        }
+        $from = $this->getDefaultFromAddress();
         ?>
             <h3><?php esc_html_e('Email Test', 'sign-up-sheets') ?></h3>
             <p><?php esc_html_e('Having trouble with emails sending on your site? Use this quick for to test your site with sending emails to different recipients.', 'sign-up-sheets') ?></p>
@@ -164,19 +168,24 @@ class Help
             <ol>
                 <li><?php esc_html_e('Ask the recipient to check their SPAM mailbox or SPAM filters.  Your "From" address may need to be added to their list of safe senders.', 'sign-up-sheets') ?></li>
                 <li><?php esc_html_e('Check with your host to see if they can trace emails being sent from your site.  It is possible your emails are being delayed or blacklisted by your recipient\'s mail host.', 'sign-up-sheets') ?></li>
-                <li><?php echo sprintf(
-                    /* translators: %s is replaced with a link to an SMTP plugin */
+                <li><?php
+                    echo sprintf(
+                        /* translators: %s is replaced with a link to an SMTP plugin */
                         esc_html__('Try sending email via SMTP instead by using a plugin like %s.', 'sign-up-sheets'),
                         '<a href="https://wordpress.org/plugins/easy-wp-smtp/">Easy WP SMTP</a>'
-                    ) ?></li>
-                <li><?php echo sprintf(
-                    /* translators: %1$s is replaced with a link to Mailgun and %2$s is replaced with a link to the Mailgun WordPress plugin */
+                    )
+                    ?></li>
+                <li><?php
+                    echo sprintf(
+                        /* translators: %1$s is replaced with a link to Mailgun and %2$s is replaced with a link to the Mailgun WordPress plugin */
                         esc_html__('Try sending email via a 3rd party service like %1$s with the %2$s', 'sign-up-sheets'),
                         '<a href="https://www.mailgun.com/">Mailgun</a>',
                         '<a href="https://wordpress.org/plugins/mailgun/">Mailgun for WordPress plugin</a>'
-                    ) ?></li>
+                    )
+                    ?></li>
             </ol>
             <form method="post" action="<?php echo esc_url($_SERVER['REQUEST_URI']) ?>" class="dlssus-email-test">
+                <?php wp_nonce_field('fdsus_email_test', 'fdsus_email_test_nonce'); ?>
                 <fieldset>
                     <p>
                         <label for="from"><?php esc_html_e('From', 'sign-up-sheets') ?></label><br />
@@ -213,10 +222,21 @@ class Help
             return null;
         }
 
+        if (
+            !isset($_POST['fdsus_email_test_nonce'])
+            || !wp_verify_nonce($_POST['fdsus_email_test_nonce'], 'fdsus_email_test')
+        ) {
+            return new WP_Error(
+                Id::PREFIX . 'nonce_failure',
+                __('Security check failed. Please try again.', 'sign-up-sheets')
+            );
+        }
+
         add_filter('wp_mail_from', array($this, 'getEmailTestFrom'));
         add_filter('wp_mail_from_name', array($this, 'getEmailTestFromName'));
         $mail_result = wp_mail(
-            $_POST['recipient'], 'Test Email',
+            $_POST['recipient'],
+            'Test Email',
             $_POST['message'] . "\n\n---\nThis is a test message sent from the Sign-up Sheets Help section."
         );
         add_filter('wp_mail_from', array($this, 'getEmailTestFrom'));
@@ -233,12 +253,22 @@ class Help
             }
             return new WP_Error(
                 Id::PREFIX . 'test_email_error',
-                esc_html__('Error sending email.', 'sign-up-sheets')
+                __('Error sending email.', 'sign-up-sheets')
                 . '.. ' . implode(' --- ', $ts_mail_errors)
             );
         }
 
         return $mail_result;
+    }
+
+    /**
+     * Get the configured default From address, sanitized.
+     *
+     * @return string
+     */
+    private function getDefaultFromAddress()
+    {
+        return sanitize_email(get_option('dls_sus_email_from') ?: get_bloginfo('admin_email'));
     }
 
     /**
@@ -248,7 +278,11 @@ class Help
      */
     public function getEmailTestFrom()
     {
-        return $_POST['from'];
+        if (!isset($_POST['from']) || !is_string($_POST['from'])) {
+            return $this->getDefaultFromAddress();
+        }
+        $from = sanitize_email($_POST['from']);
+        return $from !== '' ? $from : $this->getDefaultFromAddress();
     }
 
     /**
@@ -270,5 +304,4 @@ class Help
     {
         $phpmailer->Sender = $phpmailer->From; // use the from email
     }
-
 }

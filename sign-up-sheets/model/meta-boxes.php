@@ -1,11 +1,14 @@
 <?php
+
 /**
  * Meta Boxes Model
  */
 
 namespace FDSUS\Model;
 
-if (!defined('ABSPATH')) exit; // Exit if accessed directly
+if (!defined('ABSPATH')) {
+    exit; // Exit if accessed directly
+}
 
 use FDSUS\Id;
 use FDSUS\Model\Sheet as SheetModel;
@@ -31,7 +34,6 @@ class MetaBoxes extends Base
         );
 
         $metaBoxes = array(
-
             // General
             'general' => array(
                 'id'        => SheetModel::POST_TYPE . '-general-meta',
@@ -66,25 +68,25 @@ class MetaBoxes extends Base
                                 'label' => esc_html__('What', 'sign-up-sheets'),
                                 'key'   => 'title',
                                 'type'  => 'text',
-                                'order' => 10
+                                'order' => 10,
                             ),
                             array(
                                 'label' => esc_html__('# of Spots', 'sign-up-sheets'),
                                 'key'   => 'qty',
                                 'type'  => 'text',
-                                'order' => 20
+                                'order' => 20,
                             ),
                             array(
                                 'label' => null,
                                 'key'   => 'id',
                                 'type'  => 'hidden',
-                                'order' => 9999
+                                'order' => 9999,
                             ),
                             array(
                                 'label' => null,
                                 'key'   => 'task_row_type',
                                 'type'  => 'hidden',
-                                'order' => 9999
+                                'order' => 9999,
                             ),
                         ),
                     ),
@@ -145,23 +147,23 @@ class MetaBoxes extends Base
                         'label'  => esc_html__('Sheet Specific BCC', 'sign-up-sheets'),
                         'key'    => Id::PREFIX . '_sheet_bcc',
                         'type'   => 'text',
-                        'append' => ' <em>' . esc_html__('Comma-separated list of emails to be copied on confirmations/removals', 'sign-up-sheets') . '</em>',
+                        'append' => ' <br><em>' . esc_html__('Comma-separated list of emails to be copied on confirmations/removals', 'sign-up-sheets') . '</em>',
                         'order'  => 50,
                         'wrap_class' => 'dlsmb-field-col-12',
-                        'pro'    => true
+                        'pro'    => true,
                     ),
                     array(
                         'label'  => esc_html__('Reminder Schedule', 'sign-up-sheets'),
                         'key'    => Id::PREFIX . '_sheet_reminder_days',
                         'type'   => 'text',
                         'append' => ' <br><em>'
-                            . esc_html__('Number of days before the date on the sign-up sheet that the email should be sent.  Use whole numbers, for example, to remind one day before use...', 'sign-up-sheets')
+                            . esc_html__('Number of days before the date on the sign-up sheet that the email should be sent. You can enter one or more values separated by commas (e.g. 7, 2 to send reminders 7 days and 2 days before the event). Use whole numbers, for example, to remind one day before use...', 'sign-up-sheets')
                             . ' <code>1</code> '
                             . esc_html__('(If this is blank Global setting is used. Global setting in Settings > Sign-up Sheets.)', 'sign-up-sheets')
                             . '</em>',
                         'order'  => 60,
                         'wrap_class' => 'dlsmb-field-col-12',
-                        'pro'    => true
+                        'pro'    => true,
                     ),
                     array(
                         'label'   => esc_html__('Compact Sign-up Mode', 'sign-up-sheets'),
@@ -173,10 +175,10 @@ class MetaBoxes extends Base
                             'true'  => esc_html__('Enabled', 'sign-up-sheets'),
                             'semi'  => esc_html__('Semi-Compact', 'sign-up-sheets'),
                         ),
-                        'append'  => ' <em>' . esc_html__('Show sign-up spots on one line with just # of open spots and a link to sign-up if open. Semi-Compact will also include the names of those who already signed up (assuming "Front-end Display Names" is not set to "anonymous"', 'sign-up-sheets') . '</em>',
+                        'append'  => ' <br><em>' . esc_html__('Show sign-up spots on one line with just # of open spots and a link to sign-up if open. Semi-Compact will also include the names of those who already signed up (assuming "Front-end Display Names" is not set to "anonymous"', 'sign-up-sheets') . '</em>',
                         'order'   => 70,
                         'wrap_class' => 'dlsmb-field-col-12',
-                        'pro'     => true
+                        'pro'     => true,
                     ),
                     array(
                         'label'   => esc_html__('Enable Task Checkboxes', 'sign-up-sheets'),
@@ -184,7 +186,7 @@ class MetaBoxes extends Base
                         'type'    => 'select',
                         'options' => $trueFalse,
                         'order'   => 80,
-                        'pro'     => true
+                        'pro'     => true,
                     ),
                     array(
                         'label'   => esc_html__('Enable task sign-up limit', 'sign-up-sheets'),
@@ -192,7 +194,7 @@ class MetaBoxes extends Base
                         'type'    => 'select',
                         'options' => $trueFalse,
                         'order'   => 90,
-                        'pro'     => true
+                        'pro'     => true,
                     ),
                     array(
                         'label'   => esc_html__('Enable contiguous task sign-up limit', 'sign-up-sheets'),
@@ -200,7 +202,16 @@ class MetaBoxes extends Base
                         'type'    => 'select',
                         'options' => $trueFalse,
                         'order'   => 100,
-                        'pro'     => true
+                        'pro'     => true,
+                    ),
+                    array(
+                        'label'  => esc_html__('Close signups X days before', 'sign-up-sheets'),
+                        'key'    => 'fdsus_close_days_before',
+                        'type'   => 'text',
+                        'append' => ' <br><em>' . esc_html__('Close signups at 12:00 AM: blank = use global, -1 = day after (default), 0 = on date, 1+ = X days before', 'sign-up-sheets') . '</em>',
+                        'order'  => 105,
+                        'wrap_class' => 'dlsmb-field-col-12',
+                        'pro'    => true,
                     ),
                     array(
                         'label'   => esc_html__('Auto-clear Schedule', 'sign-up-sheets'),
@@ -212,7 +223,7 @@ class MetaBoxes extends Base
                             : '',
                         'order'   => 110,
                         'wrap_class' => 'dlsmb-field-col-12',
-                        'pro'     => true
+                        'pro'     => true,
                     ),
                     array(
                         'label'      => esc_html__('Confirmation Email Message', 'sign-up-sheets'),
@@ -221,7 +232,7 @@ class MetaBoxes extends Base
                         'append'     => ' <br><em>' . esc_html__('Global setting in Settings > Sign-up Sheets', 'sign-up-sheets') . '</em>',
                         'order'      => 130,
                         'wrap_class' => 'dlsmb-field-col-6',
-                        'pro'        => true
+                        'pro'        => true,
                     ),
                     array(
                         'label'      => esc_html__('Reminder Email Message', 'sign-up-sheets'),
@@ -230,11 +241,10 @@ class MetaBoxes extends Base
                         'append'     => ' <br><em>' . esc_html__('Global setting in Settings > Sign-up Sheets', 'sign-up-sheets') . '</em>',
                         'order'      => 140,
                         'wrap_class' => 'dlsmb-field-col-6',
-                        'pro'        => true
+                        'pro'        => true,
                     ),
                 ),
             ),
-
         );
 
         /**
@@ -256,7 +266,8 @@ class MetaBoxes extends Base
                             $metaBoxes[$key]['fields'][$subKey]['label'] = '<span class="dls-sus-pro" title="Pro Feature">Pro</span> ' . $metaBoxes[$key]['fields'][$subKey]['label'];
                             $metaBoxes[$key]['fields'][$subKey]['key'] = 'pro_feature_' . (int)$key . '_' . (int)$subKey;
                         }
-                        $metaBoxes[$key]['fields'][$subKey]['disabled'] = !Id::isPro();
+                        // Preserve a field's own disabled reason (e.g. lacking capability) alongside the Pro-license gate
+                        $metaBoxes[$key]['fields'][$subKey]['disabled'] = !Id::isPro() || !empty($subField['disabled']);
                         if (!isset($metaBoxes[$key]['fields'][$subKey]['wrap_class'])) {
                             $metaBoxes[$key]['fields'][$subKey]['wrap_class'] = '';
                         }

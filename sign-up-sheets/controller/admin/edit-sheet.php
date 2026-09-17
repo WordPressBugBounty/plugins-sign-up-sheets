@@ -1,11 +1,14 @@
 <?php
+
 /**
  * Controller for editing and adding sheets
  */
 
 namespace FDSUS\Controller\Admin;
 
-if (!defined('ABSPATH')) exit; // Exit if accessed directly
+if (!defined('ABSPATH')) {
+    exit; // Exit if accessed directly
+}
 
 use FDSUS\Id;
 use FDSUS\Model\Sheet as SheetModel;
@@ -14,7 +17,6 @@ use WP_Post;
 
 class EditSheet
 {
-
     public function __construct()
     {
         add_filter('dlsmb_override_repeater_row', array(&$this, 'repeaterRowOutput'), 10, 4);
@@ -35,7 +37,9 @@ class EditSheet
      */
     public function repeaterRowOutput($check, $field, $v, $i)
     {
-        if (!array_key_exists('task_row_type', $v) || $v['task_row_type'] !== 'header') return $check;
+        if (!array_key_exists('task_row_type', $v) || $v['task_row_type'] !== 'header') {
+            return $check;
+        }
 
         $check = true;
 
@@ -117,7 +121,7 @@ class EditSheet
                 $newValue[] = $taskFields;
                 $i++;
             }
-            reset( $tasks );
+            reset($tasks);
         }
 
         $return['value'] = array($newValue);
@@ -151,5 +155,4 @@ class EditSheet
             <?php
         }
     }
-
 }

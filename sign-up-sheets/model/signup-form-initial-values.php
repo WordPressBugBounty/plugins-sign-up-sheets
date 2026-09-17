@@ -1,18 +1,21 @@
 <?php
+
 /**
  * Sign-up Form Initial Values Model
  */
 
 namespace FDSUS\Model;
 
-if (!defined('ABSPATH')) exit; // Exit if accessed directly
+if (!defined('ABSPATH')) {
+    exit; // Exit if accessed directly
+}
 
 use FDSUS\Id;
 use FDSUS\Model\Sheet as SheetModel;
 use FDSUS\Model\Signup as SignupModel;
 use FDSUS\Model\Task as TaskModel;
-use WP_User;
 use WP_Error;
+use WP_User;
 
 /**
  * Class SignupFormInitialValues
@@ -79,10 +82,11 @@ class SignupFormInitialValues
         /**
          * Filter for initial values of sign-up form fields
          *
-         * @param array      $initial
-         * @param SheetModel $sheet
-         * @param TaskModel  $task
-         * @param array      $formPost
+         * @param array        $initial
+         * @param SheetModel   $sheet
+         * @param TaskModel    $task
+         * @param SignupModel  $signup
+         * @param array        $formPost
          *
          * @return array
          * @since 2.2

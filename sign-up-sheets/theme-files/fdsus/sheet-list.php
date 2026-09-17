@@ -1,4 +1,5 @@
 <?php
+
 /**
  * Template for display the sign-up sheet listing
  *
@@ -11,7 +12,9 @@
  * @version     1.0.0 (template file version)
  */
 
-if (!defined('ABSPATH')) exit; // Exit if accessed directly
+if (!defined('ABSPATH')) {
+    exit; // Exit if accessed directly
+}
 
 /** @var array $args */
 ?>
@@ -23,12 +26,10 @@ if (!defined('ABSPATH')) exit; // Exit if accessed directly
 </header>
 
 <?php if (empty($args['sheets'])) : ?>
-
     <p><?php esc_html_e('No sheets available at this time.', 'sign-up-sheets'); ?></p>
 
-<?php else: ?>
-
-<?php fdsus_the_signup_form_response(); ?>
+<?php else : ?>
+    <?php fdsus_the_signup_form_response(); ?>
 
     <table class="dls-sus-sheets">
         <thead>
@@ -42,17 +43,22 @@ if (!defined('ABSPATH')) exit; // Exit if accessed directly
         <tbody>
             <?php
             /** @var FDSUS\Model\Sheet $sheet */
-            foreach ($args['sheets'] AS $sheet):
+            foreach ($args['sheets'] as $sheet) :
                 $openSpots = $sheet->getOpenSpots();
                 $endDate = null;
                 if (empty($sheet->dlssus_end_date)) {
                     $displayDate = esc_html__('N/A', 'sign-up-sheets');
                 } else {
-                    $displayDate = (($sheet->dlssus_start_date == $sheet->dlssus_end_date) ? null : date(get_option('date_format'), strtotime($sheet->dlssus_start_date)) . ' - ');
+                    $displayDate = '';
+                    if ($sheet->dlssus_start_date !== $sheet->dlssus_end_date) {
+                        $displayDate = date(get_option('date_format'), strtotime($sheet->dlssus_start_date)) . ' - ';
+                    }
                     $displayDate .= date(get_option('date_format'), strtotime($sheet->dlssus_end_date));
                     $endDate = strtotime($sheet->dlssus_end_date) + 86400;
                 }
-                if (!empty($endDate) && $endDate < time()) continue;
+                if (!empty($endDate) && $endDate < time()) {
+                    continue;
+                }
                 ?>
                 <tr<?php echo(($openSpots === 0) ? ' class="filled"' : '') ?>>
                     <td class="column-title">
@@ -61,11 +67,11 @@ if (!defined('ABSPATH')) exit; // Exit if accessed directly
                     <td class="column-date"><?php echo esc_html($displayDate); ?></td>
                     <td class="column-open_spots"><?php echo (int)$openSpots; ?></td>
                     <td class="column-view_link">
-                        <?php if ($openSpots > 0): ?>
+                        <?php if ($openSpots > 0) : ?>
                             <a href="<?php echo esc_url(get_the_permalink($sheet->ID)); ?>" class="fdsus-signup-cta"><?php esc_html_e('View &amp; sign-up', 'sign-up-sheets'); ?><span class="screen-reader-text"> <?php
                                 /* translators: %s is replaced with the sheet title */
                                 echo esc_html(sprintf(__('for %s', 'sign-up-sheets'), $sheet->post_title)); ?></span></a>
-                        <?php else: ?>
+                        <?php else : ?>
                             <?php esc_html_e('&#10004; Filled', 'sign-up-sheets'); ?>
                         <?php endif; ?>
                     </td>

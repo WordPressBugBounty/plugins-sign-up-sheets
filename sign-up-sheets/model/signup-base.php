@@ -1,11 +1,14 @@
 <?php
+
 /**
  * Task Base Model
  */
 
 namespace FDSUS\Model;
 
-if (!defined('ABSPATH')) exit; // Exit if accessed directly
+if (!defined('ABSPATH')) {
+    exit; // Exit if accessed directly
+}
 
 /**
  * Class Signup Base

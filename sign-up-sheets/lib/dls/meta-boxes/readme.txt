@@ -1,6 +1,6 @@
 === Meta Boxes Library ===
-Author: DLS Software Studios <www.dlssoftwarestudios.com>
-Version: 1.0.0.5
+Author: Fetch Designs <www.fetchdesigns.com> & DLS Software Studios <www.dlssoftwarestudios.com>
+Version: 1.1.1
 
 
 == Installation ==
@@ -11,6 +11,12 @@ It is recommended that you update the main class name from `DLS_Meta_Boxes` to s
 
 
 == Changelog ==
+
+= 1.1.1 =
+* Fixed checkbox meta deletion on save_post to check if meta exists in database first, preventing deletion during programmatic post creation with meta_input
+
+= 1.1 =
+* ?
 
 = 1.0.0.5 =
 * Fixed multiselect and checkboxes in_array to check in strict mode to prevent values like "0" from causing issues

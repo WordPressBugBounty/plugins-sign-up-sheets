@@ -2,11 +2,13 @@
 
 namespace FDSUS\Model;
 
-if (!defined('ABSPATH')) exit; // Exit if accessed directly
+if (!defined('ABSPATH')) {
+    exit; // Exit if accessed directly
+}
 
+use FDSUS\Controller\Migrate;
 use FDSUS\Id;
 use FDSUS\Model\Data as Data;
-use FDSUS\Controller\Migrate;
 use wpdb;
 
 /**
@@ -16,7 +18,6 @@ use wpdb;
  */
 class DbUpdate
 {
-
     /** @var wpdb  */
     public $wpdb;
 
@@ -41,7 +42,12 @@ class DbUpdate
      */
     public function check()
     {
-        if ($this->newVersion() !== $this->previousVersion()
+        if (!current_user_can('manage_options')) {
+            return;
+        }
+
+        if (
+            $this->newVersion() !== $this->previousVersion()
             || get_option('dls_sus_db_version_type') !== (Id::isPro() ? 'pro' : 'free')
         ) {
             $this->updateDb();
@@ -143,7 +149,7 @@ class DbUpdate
             // Migrate 2.0 to 2.1
             $migrate = new Migrate();
             $status = $migrate->getStatus();
-            if (get_option($status['state']) != 'complete') {
+            if ($status['state'] !== 'complete') {
                 delete_transient(Id::PREFIX . '_migration_timeout_rerun_count');
                 $this->scheduleAsyncUpdate();
             }

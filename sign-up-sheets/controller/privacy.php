@@ -1,11 +1,14 @@
 <?php
+
 /**
  * Privacy Class
  */
 
 namespace FDSUS\Controller;
 
-if (!defined('ABSPATH')) exit; // Exit if accessed directly
+if (!defined('ABSPATH')) {
+    exit; // Exit if accessed directly
+}
 
 use FDSUS\Model\Signup as SignupModel;
 use FDSUS\Model\SignupCollection;
@@ -20,8 +23,6 @@ class Privacy
         add_filter('wp_privacy_personal_data_exporters', array(&$this, 'registerUserDataExporters'));
         add_filter('wp_privacy_personal_data_erasers', array(&$this, 'registerUserDataErasers'));
     }
-
-
 
     /**
      * Registers all data exporters
@@ -78,7 +79,7 @@ class Privacy
             $email,
             array(
                 'posts_per_page' => $perPage,
-                'paged' => $page
+                'paged' => $page,
             )
         );
 
@@ -92,7 +93,7 @@ class Privacy
                 if (!empty($signup->{$key})) {
                     $data[] = array(
                         'name'  => $name,
-                        'value' => $signup->{$key}
+                        'value' => $signup->{$key},
                     );
                 }
             }
@@ -118,7 +119,7 @@ class Privacy
 
         return array(
             'data' => $exportItems,
-            'done' => $signupCollection->getMaxNumPages() <= $page || empty($signups)
+            'done' => $signupCollection->getMaxNumPages() <= $page || empty($signups),
         );
     }
 
@@ -143,7 +144,7 @@ class Privacy
             $email,
             array(
                 'posts_per_page' => $perPage,
-                'paged'          => $page
+                'paged'          => $page,
             )
         );
 

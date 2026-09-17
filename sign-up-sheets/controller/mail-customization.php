@@ -1,11 +1,14 @@
 <?php
+
 /**
  * Mail Customization Controller
  */
 
 namespace FDSUS\Controller;
 
-if (!defined('ABSPATH')) exit; // Exit if accessed directly
+if (!defined('ABSPATH')) {
+    exit; // Exit if accessed directly
+}
 
 use FDSUS\Id as Id;
 use FDSUS\Model\Sheet as SheetModel;

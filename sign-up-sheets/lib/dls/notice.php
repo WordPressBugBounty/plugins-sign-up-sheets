@@ -1,4 +1,5 @@
 <?php
+
 /**
  * Handle frontend and backend notices
  *
@@ -25,13 +26,14 @@
 
 namespace FDSUS\Lib\Dls;
 
-if (!defined('ABSPATH')) exit; // Exit if accessed directly
+if (!defined('ABSPATH')) {
+    exit; // Exit if accessed directly
+}
 
 use WP_Post;
 
 class Notice
 {
-
     /**
      * Amount of times to be able to call Notice::get()
      * Default is 1 (recommended due to the_content() being called more than once with Yoast, etc)
@@ -100,15 +102,23 @@ class Notice
      */
     public static function instance($args = array())
     {
-        /** @var string $frontendFilter */
-        /** @var string $outputLimit */
         extract($args);
 
-        if (isset($frontendFilter)) self::$frontendFilter = $frontendFilter;
-        if (isset($outputLimit)) self::$outputLimit = (int)$outputLimit;
+        /**
+         * Variables potentially extracted from $args:
+         * @var string $frontendFilter
+         * @var string $outputLimit
+         */
+
+        if (!empty($frontendFilter)) {
+            self::$frontendFilter = $frontendFilter;
+        }
+        if (!empty($outputLimit)) {
+            self::$outputLimit = (int)$outputLimit;
+        }
 
         if (self::$instance === null) {
-            self::$instance = new Notice;
+            self::$instance = new Notice();
         }
         return self::$instance;
     }
@@ -124,7 +134,136 @@ class Notice
     public static function add($type, $message, $hideContent = false, $class = '')
     {
         self::$notices[$type][] = array('msg' => $message, 'class' => $class);
-        if ($hideContent) self::$hideContent = true;
+        if ($hideContent) {
+            self::$hideContent = true;
+        }
+    }
+
+    /**
+     * Render markup for a single notice immediately, independent of the
+     * add()/display() queue.
+     *
+     * add()/display() defer rendering until the_content (frontend) or
+     * admin_notices (admin) fires later in the request. That doesn't fit a
+     * caller that needs the markup right now -- e.g. a standalone page that
+     * renders once and exits in the same request, with no later hook pass
+     * to flush a queued notice through. Use this instead of add() there.
+     *
+     * @param string $type    'error' | 'warn' | 'info' | 'success'
+     * @param string $message already-escaped message HTML
+     * @param string $class   any class(es) to add to the message wrapper
+     *
+     * @return string
+     * @since 2.4.0
+     */
+    public static function renderMarkup($type, $message, $class = '')
+    {
+        switch ($type) {
+            case 'error':
+                $icon = self::$errorIcon;
+                break;
+            case 'warn':
+                $icon = self::$warnIcon;
+                break;
+            case 'info':
+                $icon = self::$infoIcon;
+                break;
+            case 'success':
+                $icon = self::$successIcon;
+                break;
+            default:
+                $icon = '';
+        }
+
+        $msgOutput = sprintf(
+            '<%1$s class="%2$s-message %3$s">%4$s %5$s</%1$s>',
+            is_admin() ? 'p' : 'div',
+            self::$prefix,
+            esc_attr($class),
+            is_admin() ? '' : $icon,
+            wp_kses($message, self::allowedNoticeHtml())
+        );
+
+        return sprintf(
+            '<div class="%1$s-notice %1$s-%2$s %3$s">%4$s</div>',
+            self::$prefix,
+            $type,
+            is_admin() ? 'notice notice-' . $type : null,
+            $msgOutput
+        );
+    }
+
+    /**
+     * HTML tags/attributes allowed in notice messages
+     *
+     * Extends the 'post' kses context with form controls so a confirmation
+     * notice (e.g. a removal-confirmation form) can render its markup intact.
+     *
+     * Public so call sites that consume the `{prefix}_notices` filter output
+     * directly (e.g. fdsus_the_signup_form_response()) can sanitize with this
+     * same allow-list instead of wp_kses_post(), which would strip the form
+     * controls back out even though Notice::display() already allowed them.
+     *
+     * @return array
+     * @since 2.4.0
+     */
+    public static function allowedNoticeHtml()
+    {
+        $allowed = wp_kses_allowed_html('post');
+
+        $allowed['form'] = array(
+            'action' => true,
+            'method' => true,
+            'class' => true,
+            'id' => true,
+            'name' => true,
+            'target' => true,
+        );
+        $allowed['input'] = array(
+            'type' => true,
+            'name' => true,
+            'value' => true,
+            'class' => true,
+            'id' => true,
+            'checked' => true,
+            'disabled' => true,
+            'placeholder' => true,
+            'required' => true,
+        );
+        $allowed['select'] = array(
+            'name' => true,
+            'class' => true,
+            'id' => true,
+            'multiple' => true,
+            'disabled' => true,
+        );
+        $allowed['option'] = array(
+            'value' => true,
+            'selected' => true,
+            'disabled' => true,
+        );
+        $allowed['textarea'] = array(
+            'name' => true,
+            'class' => true,
+            'id' => true,
+            'rows' => true,
+            'cols' => true,
+            'placeholder' => true,
+        );
+        $allowed['button'] = array(
+            'type' => true,
+            'class' => true,
+            'id' => true,
+            'name' => true,
+            'value' => true,
+            'disabled' => true,
+        );
+        $allowed['label'] = array(
+            'for' => true,
+            'class' => true,
+        );
+
+        return $allowed;
     }
 
     /**
@@ -139,7 +278,9 @@ class Notice
         if (!empty(self::$outputLimit)) {
             // Limit get count
             self::$displayCount += $displayCountIncrement;
-            if (self::$displayCount > self::$outputLimit) return array();
+            if (self::$displayCount > self::$outputLimit) {
+                return array();
+            }
         }
 
         return self::$notices;
@@ -162,7 +303,9 @@ class Notice
         $notices = self::get();
 
         foreach ($notices as $type => $messages) {
-            if (empty($messages)) continue;
+            if (empty($messages)) {
+                continue;
+            }
 
             switch ($type) {
                 case 'error':
@@ -183,18 +326,19 @@ class Notice
 
             $msgOutput = null;
             foreach ($messages as $message) {
-
-                $msgOutput .= sprintf('<%1$s class="%2$s-message %3$s">%4$s %5$s</%1$s>',
+                $msgOutput .= sprintf(
+                    '<%1$s class="%2$s-message %3$s">%4$s %5$s</%1$s>',
                     is_admin() ? 'p' : 'div', // TODO: update to allow overriding the DIV for P on frontend for better semantics - must work with confirmation with form which doesn't work with P
                     self::$prefix,
-                    $message['class'],
+                    esc_attr($message['class']),
                     is_admin() ? '' : $icon,
-                    $message['msg']
+                    wp_kses($message['msg'], self::allowedNoticeHtml())
                 );
             }
             reset($messages);
 
-            $output .= sprintf('<div class="%1$s-notice %1$s-%2$s %3$s">%4$s</div>',
+            $output .= sprintf(
+                '<div class="%1$s-notice %1$s-%2$s %3$s">%4$s</div>',
                 self::$prefix,
                 $type,
                 is_admin() ? 'notice notice-' . $type : null, // admin notice classes
@@ -206,7 +350,9 @@ class Notice
         if (is_admin()) {
             echo $output;
         } else {
-            if (self::$hideContent) $content = null; // Hide content if any messages requested it
+            if (self::$hideContent) {
+                $content = null;
+            } // Hide content if any messages requested it
             return $output . $content;
         }
 

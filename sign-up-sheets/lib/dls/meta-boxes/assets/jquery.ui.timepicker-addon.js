@@ -228,7 +228,8 @@
             tp_inst.support = detectSupport(
                 tp_inst._defaults.timeFormat +
                 (tp_inst._defaults.pickerTimeFormat ? tp_inst._defaults.pickerTimeFormat : '') +
-                (tp_inst._defaults.altTimeFormat ? tp_inst._defaults.altTimeFormat : ''));
+                (tp_inst._defaults.altTimeFormat ? tp_inst._defaults.altTimeFormat : '')
+            );
 
             // controlType is string - key to our this._controls
             if (typeof(tp_inst._defaults.controlType) === 'string') {
@@ -413,11 +414,10 @@
                         if (litem === 'hour') {
                             for (var h = o[litem + 'Min']; h <= max[litem]; h += parseInt(o[litem + 'Grid'], 10)) {
                                 gridSize[litem]++;
-                                var tmph = $.datepicker.formatTime(this.support.ampm ? 'hht' : 'HH', {hour: h}, o);
+                                var tmph = $.datepicker.formatTime(this.support.ampm ? 'hht' : 'HH', {hour : h}, o);
                                 html += '<td data-for="' + litem + '">' + tmph + '</td>';
                             }
-                        }
-                        else {
+                        } else {
                             for (var m = o[litem + 'Min']; m <= max[litem]; m += parseInt(o[litem + 'Grid'], 10)) {
                                 gridSize[litem]++;
                                 html += '<td data-for="' + litem + '">' + ((m < 10) ? '0' : '') + m + '</td>';
@@ -471,8 +471,7 @@
                             if (f === 'hour') {
                                 if (ap.indexOf('p') !== -1 && n < 12) {
                                     n += 12;
-                                }
-                                else {
+                                } else {
                                     if (ap.indexOf('a') !== -1 && n === 12) {
                                         n = 0;
                                     }
@@ -494,10 +493,12 @@
 
                 // Add timezone options
                 this.timezone_select = $tp.find('.ui_tpicker_timezone').append('<select></select>').find("select");
-                $.fn.append.apply(this.timezone_select,
+                $.fn.append.apply(
+                    this.timezone_select,
                     $.map(o.timezoneList, function (val, idx) {
                         return $("<option />").val(typeof val === "object" ? val.value : val).text(typeof val === "object" ? val.label : val);
-                    }));
+                    })
+                );
                 if (typeof(this.timezone) !== "undefined" && this.timezone !== null && this.timezone !== "") {
                     var local_timezone = (new Date(this.inst.selectedYear, this.inst.selectedMonth, this.inst.selectedDay, 12)).getTimezoneOffset() * -1;
                     if (local_timezone === this.timezone) {
@@ -541,7 +542,8 @@
                         rtl = this._defaults.isRTL;
                     sliderAccessArgs.isRTL = rtl;
 
-                    setTimeout(function () { // fix for inline mode
+                    setTimeout(function () {
+ // fix for inline mode
                         if ($tp.find('.ui-slider-access').length === 0) {
                             $tp.find('.ui-slider:visible').sliderAccess(sliderAccessArgs);
 
@@ -852,7 +854,6 @@
             );
 
             if (hasChanged) {
-
                 if (hour !== false) {
                     this.hour = hour;
                 }
@@ -887,8 +888,7 @@
             if (this.$timeObj) {
                 if (pickerTimeFormat === o.timeFormat) {
                     this.$timeObj.text(this.formattedTime + pickerTimeSuffix);
-                }
-                else {
+                } else {
                     this.$timeObj.text($.datepicker.formatTime(pickerTimeFormat, this, o) + pickerTimeSuffix);
                 }
             }
@@ -942,7 +942,7 @@
              * If the user manually empty the value in the input field, the date picker will never change selected value.
              */
             //if (dp_inst.lastVal !== undefined && (dp_inst.lastVal.length > 0 && this.$input.val().length === 0)) {
-            //	return;
+            //  return;
             //}
 
             if (this._defaults.timeOnly === true && this._defaults.timeOnlyShowDate === false) {
@@ -967,8 +967,7 @@
                 if (!this._defaults.timeOnly) {
                     if (this._defaults.altFormat) {
                         altFormattedDateTime = $.datepicker.formatDate(this._defaults.altFormat, (dt === null ? new Date() : dt), formatCfg);
-                    }
-                    else {
+                    } else {
                         altFormattedDateTime = this.formattedDate;
                     }
 
@@ -979,8 +978,7 @@
 
                 if (this._defaults.altTimeFormat !== null) {
                     altFormattedDateTime += $.datepicker.formatTime(this._defaults.altTimeFormat, this, this._defaults) + altTimeSuffix;
-                }
-                else {
+                } else {
                     altFormattedDateTime += this.formattedTime + altTimeSuffix;
                 }
                 this.$altInput.val(altFormattedDateTime);
@@ -1082,11 +1080,9 @@
                         sel += '<option value="' + i + '"' + (i === val ? ' selected' : '') + '>';
                         if (unit === 'hour') {
                             sel += $.datepicker.formatTime($.trim(format.replace(/[^ht ]/ig, '')), {hour: i}, tp_inst._defaults);
-                        }
-                        else if (unit === 'millisec' || unit === 'microsec' || i >= 10) {
+                        } else if (unit === 'millisec' || unit === 'microsec' || i >= 10) {
                             sel += i;
-                        }
-                        else {
+                        } else {
                             sel += '0' + i.toString();
                         }
                         sel += '</option>';
@@ -1111,8 +1107,7 @@
                             return $t.data(opts);
                         }
                         o[opts] = val;
-                    }
-                    else {
+                    } else {
                         o = opts;
                     }
                     return tp_inst.control.create(tp_inst, obj, $t.data('unit'), $t.val(), o.min >= 0 ? o.min : $t.data('min'), o.max || $t.data('max'), o.step || $t.data('step'));
@@ -1223,7 +1218,7 @@
                         c: -1,
                         t: -1,
                         z: -1
-                    };
+                };
 
                 if (finds) {
                     for (var i = 0; i < finds.length; i++) {
@@ -1256,7 +1251,7 @@
                                 default:    // literal escaped in quotes
                                     return '(' + match.replace(/\'/g, "").replace(/(\.|\$|\^|\\|\/|\(|\)|\[|\]|\?|\+|\*)/g, function (m) {
                                             return "\\" + m;
-                                        }) + ')?';
+                                    }) + ')?';
                             }
                         })
                         .replace(/\s/g, '\\s?') +
@@ -1344,12 +1339,10 @@
                     microsec: d.getMicroseconds(),
                     timezone: d.getTimezoneOffset() * -1
                 };
-            }
-            catch (err) {
+            } catch (err) {
                 try {
                     return strictParse(f, s, o);
-                }
-                catch (err2) {
+                } catch (err2) {
                     $.timepicker.log("Unable to parse \ntimeString: " + s + "\ntimeFormat: " + f);
                 }
             }
@@ -1473,7 +1466,6 @@
         }
 
         if (typeof(inst.stay_open) !== 'boolean' || inst.stay_open === false) {
-
             this._base_updateDatepicker(inst);
 
             // Reload the time control when changing something in the input text field.
@@ -1540,15 +1532,13 @@
                 if (!tp_inst._defaults.timeOnly && !tp_inst._defaults.altFieldTimeOnly && date !== null) {
                     if (tp_inst._defaults.altFormat) {
                         altFormattedDateTime = $.datepicker.formatDate(tp_inst._defaults.altFormat, date, formatCfg) + altSeparator + altFormattedDateTime;
-                    }
-                    else {
+                    } else {
                         altFormattedDateTime = tp_inst.formattedDate + altSeparator + altFormattedDateTime;
                     }
                 }
                 $(altField).val(inst.input.val() ? altFormattedDateTime : "");
             }
-        }
-        else {
+        } else {
             $.datepicker._base_updateAlternate(inst);
         }
     };
@@ -1935,7 +1925,8 @@
      */
     var detectSupport = function (timeFormat) {
         var tf = timeFormat.replace(/'.*?'/g, '').toLowerCase(), // removes literals
-            isIn = function (f, t) { // does the format contain the token?
+            isIn = function (f, t) {
+ // does the format contain the token?
                 return f.indexOf(t) !== -1 ? true : false;
             };
         return {
@@ -2166,7 +2157,8 @@
             method = 'datetimepicker';
         }
 
-        function checkDates(changed, other) {
+        function checkDates(changed, other)
+        {
             var startdt = startTime[method]('getDate'),
                 enddt = endTime[method]('getDate'),
                 changeddt = changed[method]('getDate');
@@ -2180,17 +2172,16 @@
 
                 if (options.minInterval > 0 && minDate > enddt) { // minInterval check
                     endTime[method]('setDate', minDate);
-                }
-                else if (options.maxInterval > 0 && maxDate < enddt) { // max interval check
+                } else if (options.maxInterval > 0 && maxDate < enddt) { // max interval check
                     endTime[method]('setDate', maxDate);
-                }
-                else if (startdt > enddt) {
+                } else if (startdt > enddt) {
                     other[method]('setDate', changeddt);
                 }
             }
         }
 
-        function selected(changed, other, option) {
+        function selected(changed, other, option)
+        {
             if (!changed.val()) {
                 return;
             }

@@ -1,18 +1,20 @@
 <?php
+
 /**
  * Cache Class
  */
 
 namespace FDSUS\Controller;
 
-if (!defined('ABSPATH')) exit; // Exit if accessed directly
+if (!defined('ABSPATH')) {
+    exit; // Exit if accessed directly
+}
 
 use FDSUS\Model\Data;
 use FDSUS\Model\Settings;
 
 class Cache
 {
-
     public $data;
 
     public function __construct()
@@ -88,7 +90,6 @@ class Cache
     protected function processCacheClearByIds($ids)
     {
         foreach ($ids as $id) {
-
             // W3 Total Cache
             if (function_exists('w3tc_flush_post')) {
                 w3tc_flush_post($id);
@@ -220,5 +221,4 @@ class Cache
 
         return false;
     }
-
 }

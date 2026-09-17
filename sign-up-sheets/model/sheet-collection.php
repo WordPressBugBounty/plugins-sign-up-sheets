@@ -1,11 +1,14 @@
 <?php
+
 /**
  * Signup Collection
  */
 
 namespace FDSUS\Model;
 
-if (!defined('ABSPATH')) exit; // Exit if accessed directly
+if (!defined('ABSPATH')) {
+    exit; // Exit if accessed directly
+}
 
 use FDSUS\Id;
 use FDSUS\Model\Settings\SheetOrder;
@@ -14,9 +17,13 @@ use WP_Post;
 use WP_Query;
 
 if (Id::isPro() && class_exists('FDSUSPRO\Model\Pro\SheetCollection')) {
-    class SheetCollectionParent extends \FDSUSPRO\Model\Pro\SheetCollection {}
+    class SheetCollectionParent extends \FDSUSPRO\Model\Pro\SheetCollection
+    {
+    }
 } else {
-    class SheetCollectionParent extends Base {}
+    class SheetCollectionParent extends Base
+    {
+    }
 }
 
 class SheetCollection extends SheetCollectionParent
@@ -63,7 +70,7 @@ class SheetCollection extends SheetCollectionParent
             'post_status'      => 'publish',
             'order'            => $this->sortDir,
             'orderby'          => $this->wpQueryOrderBy,
-            'suppress_filters' => false
+            'suppress_filters' => false,
         );
 
         $args = wp_parse_args($args, $defaults);

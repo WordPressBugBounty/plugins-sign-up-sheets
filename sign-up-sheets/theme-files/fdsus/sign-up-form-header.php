@@ -1,4 +1,5 @@
 <?php
+
 /**
  * Template for displaying the sign-up form header
  *
@@ -11,14 +12,16 @@
  * @version     1.0.0 (template file version)
  */
 
-if (!defined('ABSPATH')) exit; // Exit if accessed directly
+if (!defined('ABSPATH')) {
+    exit; // Exit if accessed directly
+}
 
 /** @var array $args */
 /** @var FDSUS\Model\Sheet $sheet */
 /** @var string $signup_titles_str */
 extract($args);
 
-if (!is_admin()): ?>
+if (!is_admin()) : ?>
     <h3><?php esc_html_e('Sign-up below', 'sign-up-sheets'); ?></h3>
     <p>
         <?php esc_html_e('You are signing up for...', 'sign-up-sheets'); ?>

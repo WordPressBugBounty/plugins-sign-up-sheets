@@ -1,47 +1,52 @@
 <?php
+
 /**
  * Sheet Base Class
  */
 
 namespace FDSUS\Model;
 
-if (!defined('ABSPATH')) exit; // Exit if accessed directly
+if (!defined('ABSPATH')) {
+    exit; // Exit if accessed directly
+}
 
 use FDSUS\Id;
 use FDSUS\Model\Data as Data;
-use FDSUS\Model\Task as TaskModel;
 use FDSUS\Model\Signup as SignupModel;
+use FDSUS\Model\Task as TaskModel;
 use FDSUS\Model\TaskCollection as TaskCollectionModel;
-use WP_Post;
+use FDSUS\Utils;
 use WP_Error;
+use WP_Post;
 use WP_Query;
 
 /**
  * Class Sheet
  *
- * @property int    ID
- * @property string post_status
- * @property string post_title
- * @property bool   dlssus_use_task_dates
- * @property string dlssus_date
- * @property string dlssus_start_date
- * @property string dlssus_end_date
- * @property string dlssus_optional_phone
- * @property string dlssus_optional_address
- * @property string fdsus_optional_email
- * @property string dlssus_hide_phone
- * @property string dlssus_hide_address
- * @property string dlssus_hide_email
- * @property string dlssus_use_task_checkboxes
- * @property bool   dlssus_is_active
- * @property int    dlssus_task_count
- * @property string dlssus_sheet_bcc
- * @property string dlssus_compact_signups
- * @property string dlssus_contiguous_task_signup_limit
- * @property string dlssus_task_signup_limit
- * @property string dlssus_sheet_email_conf_message
- * @property array  fdsus_autoclear
- * @property string fdsus_last_autoclear
+ * @property int $ID
+ * @property string $post_status
+ * @property string $post_title
+ * @property bool $dlssus_use_task_dates
+ * @property string $dlssus_date
+ * @property string $dlssus_start_date
+ * @property string $dlssus_end_date
+ * @property string $dlssus_optional_phone
+ * @property string $dlssus_optional_address
+ * @property string $fdsus_optional_email
+ * @property string $dlssus_hide_phone
+ * @property string $dlssus_hide_address
+ * @property string $dlssus_hide_email
+ * @property string $dlssus_use_task_checkboxes
+ * @property bool $dlssus_is_active
+ * @property int $dlssus_task_count
+ * @property string $dlssus_sheet_bcc
+ * @property string $dlssus_compact_signups
+ * @property string $dlssus_contiguous_task_signup_limit
+ * @property string $dlssus_task_signup_limit
+ * @property string $dlssus_sheet_email_conf_message
+ * @property array $fdsus_autoclear
+ * @property string $fdsus_last_autoclear
+ * @property int $fdsus_close_days_before
  */
 class SheetBase extends Base
 {
@@ -49,7 +54,7 @@ class SheetBase extends Base
     public $data;
 
     /** @var array|bool|WP_Post|null  */
-    protected $_data;
+    protected $wpPost;
 
     /** @var array  */
     public $custom_fields = array();
@@ -57,11 +62,17 @@ class SheetBase extends Base
     /** @var array  */
     public $categories = array();
 
+    /** @var int|null memoized result of getTotalSpots() */
+    private $totalSpots;
+
+    /** @var int|null memoized result of getSignupCount() */
+    private $signupCount;
+
     /** @var string  */
     private static $defaultBaseSlug = 'sheet';
 
     /** @var string */
-    const POST_TYPE = 'dlssus_sheet';
+    public const POST_TYPE = 'dlssus_sheet';
 
     /**
      * Constructor
@@ -74,11 +85,11 @@ class SheetBase extends Base
         parent::__construct();
         $this->data = new Data();
         if ($tryV20First) {
-            $this->_data = $this->getByV20Id($id);
+            $this->wpPost = $this->getByV20Id($id);
         }
 
-        if (!is_object($this->_data) || !is_a($this->_data, 'WP_Post')) {
-            $this->_data = $this->get($id);
+        if (!is_object($this->wpPost) || !is_a($this->wpPost, 'WP_Post')) {
+            $this->wpPost = $this->get($id);
         }
     }
 
@@ -111,7 +122,20 @@ class SheetBase extends Base
         $metaFields = get_post_custom($post->ID);
 
         // Remove default "tasks" meta field, use posts instead
-        unset($metaFields[Id::PREFIX . '_tasks']);
+        unset($metaFields['dlssus_tasks']);
+
+        // Map meta fields FIRST so metabox preview feature overrides apply to computed fields below
+        foreach ($metaFields as $key => $value) {
+            if (strpos($key, Id::PREFIX . '_') === 0 || strpos($key, 'fdsus_') === 0) {
+                switch ($key) {
+                    case 'fdsus_autoclear':
+                        $post->{$key} = $value;
+                        break;
+                    default:
+                        $post->{$key} = current($value);
+                }
+            }
+        }
 
         // Extra task data
         $extra = $this->getExtraTaskDataBySheet($post->ID);
@@ -144,28 +168,12 @@ class SheetBase extends Base
         ) {
             $post->dlssus_is_active = true;
         }
-
-        // Meta fields
-        foreach ($metaFields as $key => $value) {
-            if (strpos($key, Id::PREFIX . '_') === 0 || strpos($key, 'fdsus_') === 0) {
-                switch ($key) {
-                    // Arrays
-                    case 'fdsus_autoclear':
-                        $post->{$key} = $value;
-                        break;
-                    // Single Values
-                    default:
-                        $post->{$key} = current($value);
-                }
-            }
-        }
     }
 
     /**
-     * Get sheet by v2.0 id
+     * Get by v2.0 ID
      *
      * @param int    $id
-     * @param string $type
      *
      * @return WP_Post|false
      */
@@ -174,7 +182,7 @@ class SheetBase extends Base
         $query = new WP_Query(
             array(
                 'post_type'      => self::POST_TYPE,
-                'meta_key'       => Id::PREFIX . '_id_v2_0',
+                'meta_key'       => 'dlssus_id_v2_0',
                 'meta_value'     => $id,
                 'post_status'    => 'all',
                 'posts_per_page' => -1,
@@ -222,14 +230,6 @@ class SheetBase extends Base
      */
     public function deleteSignups($idsToDelete)
     {
-        $signupCaps = new Capabilities(SignupModel::POST_TYPE);
-        if (!current_user_can($signupCaps->get('delete_posts'))) {
-            return new WP_Error(
-                'fdsus_not_permitted_to_delete_signups',
-                esc_html__('You do not have permission to delete sign-ups.', 'sign-up-sheets')
-            );
-        }
-
         if (!is_array($idsToDelete)) {
             $idsToDelete = array($idsToDelete);
         }
@@ -255,6 +255,15 @@ class SheetBase extends Base
                 if (!in_array($signupPost->ID, $idsToDelete)) {
                     continue;
                 }
+
+                // Check object-level delete permission for this specific signup
+                if (!current_user_can('delete_post', $signupPost->ID)) {
+                    return new WP_Error(
+                        'fdsus_not_permitted_to_delete_signup',
+                        esc_html__('You do not have permission to delete this sign-up.', 'sign-up-sheets')
+                    );
+                }
+
                 $signup = new SignupModel($signupPost);
                 $result = $signup->delete();
                 if (is_wp_error($result)) {
@@ -326,8 +335,8 @@ class SheetBase extends Base
         /**
          * Action when copy sheet is successful
          *
-         * @param int   $newSheetId
-         * @param Sheet $originalSheet
+         * @param int       $newSheetId
+         * @param SheetBase $originalSheet
          *
          * @since 2.2
          */
@@ -383,7 +392,7 @@ class SheetBase extends Base
      */
     public function getData()
     {
-        return $this->_data;
+        return $this->wpPost;
     }
 
     /**
@@ -393,7 +402,7 @@ class SheetBase extends Base
      */
     public function isValid()
     {
-        return is_object($this->_data) && $this->_data instanceof WP_Post && !empty($this->ID);
+        return is_object($this->wpPost) && $this->wpPost instanceof WP_Post && !empty($this->ID);
     }
 
     /**
@@ -407,6 +416,16 @@ class SheetBase extends Base
     }
 
     /**
+     * Is closed for new signups?
+     *
+     * @return bool
+     */
+    public function isClosedForSignups()
+    {
+        return $this->isExpired();
+    }
+
+    /**
      * Is sheet visible on frontend
      */
     public function isVisibleOnFrontend()
@@ -417,6 +436,16 @@ class SheetBase extends Base
             $frontendStatuses[] = 'private';
         }
         return in_array($this->post_status, $frontendStatuses);
+    }
+
+    /**
+     * Is sheet visible on the frontend and not password-protected
+     *
+     * @return bool
+     */
+    public function isPubliclyAccessible()
+    {
+        return $this->isValid() && $this->isVisibleOnFrontend() && !post_password_required($this->ID);
     }
 
     /**
@@ -467,6 +496,10 @@ class SheetBase extends Base
      */
     public function getTotalSpots()
     {
+        if ($this->totalSpots !== null) {
+            return $this->totalSpots;
+        }
+
         $sql = $this->wpdb->prepare(
             "
             SELECT
@@ -482,7 +515,9 @@ class SheetBase extends Base
 
         $results = $this->wpdb->get_results($sql);
 
-        return (int)$results[0]->total;
+        $this->totalSpots = (int)$results[0]->total;
+
+        return $this->totalSpots;
     }
 
     /**
@@ -492,6 +527,10 @@ class SheetBase extends Base
      */
     public function getSignupCount()
     {
+        if ($this->signupCount !== null) {
+            return $this->signupCount;
+        }
+
         $results = $this->wpdb->get_results(
             $this->wpdb->prepare(
                 "
@@ -505,7 +544,9 @@ class SheetBase extends Base
             )
         );
 
-        return (int)$results[0]->count;
+        $this->signupCount = (int)$results[0]->count;
+
+        return $this->signupCount;
     }
 
     /**
@@ -569,10 +610,40 @@ class SheetBase extends Base
      */
     public function __get($name)
     {
-        if (is_object($this->_data) && property_exists($this->_data, $name)) {
+        // Always resolve plugin/meta fields directly from meta so preview overrides apply due to get_post_custom(),
+        //   which calls get_post_meta with an empty meta_key bypassing the preview override
+        if (is_preview()) {
+            if (strpos($name, 'dlssus_') === 0 || strpos($name, 'fdsus_') === 0) {
+                // Read all values to preserve multi-value fields
+                $values = get_post_meta($this->ID, $name);
+                if (empty($values)) {
+                    return null;
+                }
+                if (count($values) > 1) {
+                    return array_map(array('FDSUS\\Utils', 'safeMaybeUnserialize'), $values);
+                }
+                $single = Utils::safeMaybeUnserialize(current($values));
+                // Coerce to boolean only for specific non-privacy meta
+                if (in_array($name, array('dlssus_use_task_dates'), true)) {
+                    if ($single === 'true' || $single === '1') {
+                        return true;
+                    }
+                    if ($single === 'false' || $single === '0') {
+                        return false;
+                    }
+                }
+                // Pro-only guard for features that depend on Pro
+                if ($name === 'dlssus_use_task_dates' && !Id::isPro()) {
+                    return false;
+                }
+                return $single;
+            }
+        }
+
+        if (is_object($this->wpPost) && property_exists($this->wpPost, $name)) {
             // Clean Int
             if (in_array($name, array('ID', 'post_parent'))) {
-                return (int)$this->_data->$name;
+                return (int)$this->wpPost->$name;
             }
 
             // Clean true/false
@@ -580,11 +651,11 @@ class SheetBase extends Base
                 if (!Id::isPro()) {
                     return false;
                 }
-                return $this->_data->$name === 'true';
+                $raw = $this->wpPost->$name;
+                return $raw === 'true' || $raw === '1' || $raw === 1 || $raw === true || $raw === 'on' || $raw === 'yes';
             }
-            return $this->_data->$name;
+            return $this->wpPost->$name;
         }
-
         return null;
     }
 
@@ -597,11 +668,11 @@ class SheetBase extends Base
      */
     public function __isset($name)
     {
-        if (!property_exists($this->_data, $name)) {
+        if (!property_exists($this->wpPost, $name)) {
             return false;
         }
 
-        return !is_null($this->_data->$name);
+        return !is_null($this->wpPost->$name);
     }
 
     /**

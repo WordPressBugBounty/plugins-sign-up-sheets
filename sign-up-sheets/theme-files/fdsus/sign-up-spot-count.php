@@ -1,4 +1,5 @@
 <?php
+
 /**
  * Template for display the sign-up spot count
  *
@@ -11,7 +12,9 @@
  * @version     1.0.0 (template file version)
  */
 
-if (!defined('ABSPATH')) exit; // Exit if accessed directly
+if (!defined('ABSPATH')) {
+    exit; // Exit if accessed directly
+}
 
 /** @var array $args */
 

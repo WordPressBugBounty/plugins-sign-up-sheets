@@ -1,20 +1,23 @@
 <?php
+
 /**
  * Admin Sheet Export
  */
 
 namespace FDSUS\Controller\Admin;
 
-if (!defined('ABSPATH')) exit; // Exit if accessed directly
+if (!defined('ABSPATH')) {
+    exit; // Exit if accessed directly
+}
 
 use FDSUS\Id;
 use FDSUS\Model\Capabilities;
 use FDSUS\Model\Data;
-use FDSUS\Model\Sheet as SheetModel;
-use FDSUS\Model\Signup as SignupModel;
-use FDSUS\Model\SheetCollection as SheetCollectionModel;
-use FDSUS\Model\Task as TaskModel;
 use FDSUS\Model\Settings;
+use FDSUS\Model\Sheet as SheetModel;
+use FDSUS\Model\SheetCollection as SheetCollectionModel;
+use FDSUS\Model\Signup as SignupModel;
+use FDSUS\Model\Task as TaskModel;
 use WP_Post;
 use WP_Query;
 use wpdb;
@@ -51,10 +54,12 @@ class Export
             esc_url(admin_url(
                 add_query_arg(
                     array(
-                        'post_type' => SheetModel::POST_TYPE,
-                        'page'      => 'fdsus-manage',
-                        'action'    => $this->action
-                    ), 'edit.php'
+                        'post_type'     => SheetModel::POST_TYPE,
+                        'page'          => 'fdsus-manage',
+                        'action'        => $this->action,
+                        'export_nonce'  => wp_create_nonce('fdsus-export'),
+                    ),
+                    'edit.php'
                 )
             )),
             esc_html__('Export All as CSV', 'sign-up-sheets')
@@ -69,7 +74,13 @@ class Export
      */
     public function getExportUrl($post)
     {
-        return add_query_arg(array('action' => $this->action), Settings::getManageSignupsPageUrl($post->ID));
+        return add_query_arg(
+            array(
+                'action'       => $this->action,
+                'export_nonce' => wp_create_nonce('fdsus-export'),
+            ),
+            Settings::getManageSignupsPageUrl($post->ID)
+        );
     }
 
     /**
@@ -110,7 +121,7 @@ class Export
     protected function getExportDropdownHtml($sheet)
     {
         $exportUrl = $this->getExportUrl($sheet);
-        
+
         // Define base menu items
         $menu_items = array(
             'export_csv' => array(
@@ -132,7 +143,7 @@ class Export
                 'data' => array(),
             ),
         );
-        
+
         /**
          * Filters the export dropdown menu items.
          *
@@ -145,7 +156,7 @@ class Export
          * @param WP_Post|SheetModel|int $sheet      Sheet object, post object, or sheet ID.
          */
         $menu_items = apply_filters('fdsus_export_dropdown_menu_items', $menu_items, $sheet);
-        
+
         // Load template
         ob_start();
         include FDSUS_FREE_PLUGIN_DIR_PATH . 'templates/export-dropdown.php';
@@ -163,20 +174,35 @@ class Export
 
         $screen = \get_current_screen();
 
-        if (!isset($_GET['action']) || $_GET['action'] != $this->action
+        if (
+            !isset($_GET['action']) || $_GET['action'] != $this->action
             || !is_a($screen, 'WP_Screen')
             || $screen->base != Id::PREFIX . '_sheet_page_fdsus-manage'
         ) {
             return;
         }
 
-        $sheetCaps = new Capabilities(SheetModel::POST_TYPE);
-        if (!current_user_can($sheetCaps->get('edit_posts'))) {
-            wp_die(esc_html__('You do not have sufficient permissions to export.', 'sign-up-sheets'));
+        if (!isset($_GET['export_nonce']) || !wp_verify_nonce($_GET['export_nonce'], 'fdsus-export')) {
+            wp_die(esc_html__('Nonce verification failed.', 'sign-up-sheets'));
         }
 
-        if (isset($_GET['sheet_id']) && !is_numeric($_GET['sheet_id'])) {
-            wp_die(esc_html__('Invalid sheet ID.', 'sign-up-sheets'));
+        $sheetCaps = new Capabilities(SheetModel::POST_TYPE);
+
+        if (isset($_GET['sheet_id'])) {
+            if (!is_numeric($_GET['sheet_id'])) {
+                wp_die(esc_html__('Invalid sheet ID.', 'sign-up-sheets'));
+            }
+
+            $sheet = new SheetModel((int)$_GET['sheet_id']);
+            if (!is_object($sheet) || !$sheet->isValid()) {
+                wp_die(esc_html__('No sign-up sheet found.', 'sign-up-sheets'));
+            }
+
+            if (!current_user_can($sheetCaps->get('edit_post'), $sheet->ID)) {
+                wp_die(esc_html__('You do not have sufficient permissions to export this sheet.', 'sign-up-sheets'));
+            }
+        } elseif (!current_user_can($sheetCaps->get('edit_others_posts'))) {
+            wp_die(esc_html__('You do not have sufficient permissions to export all sheets.', 'sign-up-sheets'));
         }
 
         // Process Export
@@ -222,20 +248,8 @@ class Export
     private function getTaskRowArray($task, $sheet)
     {
         $row = array();
-
-        if (!empty($task)) {
-            $row[] = $task->ID;
-            $row[] = $task->post_title;
-        } else {
-            // Empty
-            $row = array('', '', '');
-
-            if (!empty($tasks)) {
-                foreach ($tasks as $t) {
-                    $row[] = '';
-                }
-            }
-        }
+        $row[] = $task->ID;
+        $row[] = $task->post_title;
 
         /**
          * Filter for headers after task title
@@ -424,7 +438,8 @@ class Export
         }
 
         // Prevent CSV Injection - if value starts with +, -, =, @ or " prepend ' to neutralize
-        if (strpos($value, '=') === 0
+        if (
+            strpos($value, '=') === 0
             || strpos($value, '@') === 0
             || strpos($value, '+') === 0
             || strpos($value, '-') === 0
@@ -456,7 +471,8 @@ class Export
 
         $screen = \get_current_screen();
 
-        if (!isset($_GET['action']) || $_GET['action'] != $this->action
+        if (
+            !isset($_GET['action']) || $_GET['action'] != $this->action
             || !is_a($screen, 'WP_Screen')
             || $screen->base != Id::PREFIX . '_page_fdsus-manage'
             || !is_admin()
@@ -471,7 +487,7 @@ class Export
         $where .= "AND {$wpdb->posts}.ID IN
             (SELECT DISTINCT {$wpdb->posts}.post_parent FROM {$wpdb->posts}
                 WHERE {$wpdb->posts}.post_parent > 0
-                AND {$wpdb->posts}.post_type = '" . TaskModel::POST_TYPE ."'
+                AND {$wpdb->posts}.post_type = '" . TaskModel::POST_TYPE . "'
                 AND {$wpdb->posts}.post_status = 'publish'
             )";
 

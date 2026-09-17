@@ -1,11 +1,16 @@
 <?php
+
 /**
  * Gutenberg Blocks Controller
  */
 
 namespace FDSUS\Controller;
 
-if (!defined('ABSPATH')) exit; // Exit if accessed directly
+use FDSUS\Id;
+
+if (!defined('ABSPATH')) {
+    exit; // Exit if accessed directly
+}
 
 class Block
 {
@@ -19,6 +24,23 @@ class Block
     {
         $this->dir = $dir;
         add_action('init', array(&$this, 'registerBlocks'));
+        add_filter('admin_body_class', array(&$this, 'addProBodyClass'));
+    }
+
+    /**
+     * Adds a body class to the block editor when Pro is active,
+     * used to conditionally hide the "Pro" badge on Pro-only fields.
+     *
+     * @param string $classes Space-separated admin body classes.
+     *
+     * @return string
+     */
+    public function addProBodyClass(string $classes): string
+    {
+        if (Id::isPro()) {
+            $classes .= ' fdsus-is-pro';
+        }
+        return $classes;
     }
 
     /**
@@ -28,6 +50,57 @@ class Block
      */
     public function registerBlocks()
     {
-        register_block_type($this->dir . '/build');
+        register_block_type(
+            $this->dir . '/build',
+            array(
+                'render_callback' => array($this, 'renderBlock'),
+            )
+        );
+    }
+
+    /**
+     * Server-side render callback for the sign-up-sheets/sheet block.
+     * Builds and executes the [sign_up_sheet] shortcode from block attributes
+     * so the editor can display a live preview via ServerSideRender.
+     *
+     * @param array $attributes Block attributes.
+     *
+     * @return string Rendered shortcode output.
+     */
+    public function renderBlock($attributes)
+    {
+        $shortcode = '[sign_up_sheet';
+
+        // When mode is explicitly 'list', skip id even if stored (id is preserved for round-tripping).
+        // When mode is empty (legacy blocks), infer from whether id is set.
+        $mode = $attributes['mode'] ?? '';
+        $isListingMode = ($mode === 'list') || ($mode === '' && empty($attributes['id']));
+
+        if (!$isListingMode && !empty($attributes['id'])) {
+            $cleanId = str_replace(['[', ']'], '', $attributes['id']);
+            $shortcode .= ' id="' . esc_attr($cleanId) . '"';
+        }
+
+        if (!empty($attributes['listTitle'])) {
+            $cleanTitle = str_replace(['[', ']'], '', $attributes['listTitle']);
+            $shortcode .= ' list_title="' . esc_attr($cleanTitle) . '"';
+        }
+
+        // Pro-only attributes are ignored when Pro is not active,
+        // even if values were previously saved while Pro was enabled.
+        if (Id::isPro()) {
+            if (!empty($attributes['categorySlug'])) {
+                $cleanSlug = str_replace(['[', ']'], '', $attributes['categorySlug']);
+                $shortcode .= ' category_slug="' . esc_attr($cleanSlug) . '"';
+            }
+
+            if (!empty($attributes['hasListTitleIsCategory'])) {
+                $shortcode .= ' list_title_is_category="' . esc_attr($attributes['hasListTitleIsCategory']) . '"';
+            }
+        }
+
+        $shortcode .= ']';
+
+        return do_shortcode($shortcode);
     }
 }

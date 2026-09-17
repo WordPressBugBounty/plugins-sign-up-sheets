@@ -1,22 +1,29 @@
 <?php
+
 /**
  * Settings Model
  */
 
 namespace FDSUS\Model;
 
-if (!defined('ABSPATH')) exit; // Exit if accessed directly
+if (!defined('ABSPATH')) {
+    exit; // Exit if accessed directly
+}
 
-use FDSUS\Id as Id;
-use FDSUS\Model\Sheet as SheetModel;
 use DateTime;
 use DateTimeZone;
 use Exception;
+use FDSUS\Id as Id;
+use FDSUS\Model\Sheet as SheetModel;
 
 if (Id::isPro() && class_exists('FDSUSPRO\Model\Pro\Settings')) {
-    class SettingsParent extends \FDSUSPRO\Model\Pro\Settings {}
+    class SettingsParent extends \FDSUSPRO\Model\Pro\Settings
+    {
+    }
 } else {
-    class SettingsParent {}
+    class SettingsParent
+    {
+    }
 }
 
 class Settings extends SettingsParent
@@ -36,16 +43,20 @@ class Settings extends SettingsParent
     /** @var string */
     public static $menuSlug = 'fdsus-settings';
 
+    /** @var string */
+    public const MENU_SLUG_LEGACY = 'fdsus-settings-legacy';
+
     /**
      * Constructor (instantiation disallowed)
      */
     private function __construct()
     {
         self::$defaultMailSubjects = array(
-            'signup'   => 'Thank you for signing up!',
-            'remove'   => 'Sign-up has been removed',
-            'reminder' => 'Sign-up Reminder',
-            'status'   => 'Sign-up Status Report',
+            'signup'             => 'Thank you for signing up!',
+            'remove'             => 'Sign-up has been removed',
+            'reminder'           => 'Sign-up Reminder',
+            'status'             => 'Sign-up Status Report',
+            'remove_link_resend' => 'Your sign-up removal link',
         );
 
         self::$defaultMailMessages['signup'] = 'This message was sent to confirm that you signed up for...'
@@ -62,6 +73,14 @@ class Settings extends SettingsParent
             . 'Thanks,' . PHP_EOL
             . '{site_name}' . PHP_EOL
             . '{site_url}';
+
+        self::$defaultMailMessages['remove_link_resend'] = 'Your previous link to remove this sign-up had expired, '
+            . 'so here is a new one:' . PHP_EOL . PHP_EOL
+            . '{removal_link}' . PHP_EOL . PHP_EOL
+            . '{signup_details}' . PHP_EOL . PHP_EOL
+            . 'Thanks,' . PHP_EOL
+            . '{site_name}' . PHP_EOL
+            . '{site_url}';
     }
 
     /**
@@ -72,7 +91,7 @@ class Settings extends SettingsParent
     public static function instance()
     {
         if (self::$instance === null) {
-            self::$instance = new Settings;
+            self::$instance = new Settings();
         }
 
         self::setText();
@@ -261,8 +280,9 @@ class Settings extends SettingsParent
                     'page'      => 'fdsus-edit-signup',
                     'action'    => $action,
                     $idType     => (int)$id,
-                    'sheet'     => (int)$sheetId
-                ), 'edit.php'
+                    'sheet'     => (int)$sheetId,
+                ),
+                'edit.php'
             )
         );
         return $url;
@@ -282,8 +302,9 @@ class Settings extends SettingsParent
                 array(
                     'post_type' => SheetModel::POST_TYPE,
                     'page'      => 'fdsus-manage',
-                    'sheet_id'  => (int)$sheetId
-                ), 'edit.php'
+                    'sheet_id'  => (int)$sheetId,
+                ),
+                'edit.php'
             )
         );
     }
@@ -312,7 +333,8 @@ class Settings extends SettingsParent
                 $checkUtcTimestamp = $checkUtcTimestamp + (get_option('gmt_offset', 0) * 60 * 60);
             }
             $checkDate = new DateTime(
-                date('Y-m-d H:i:s', $checkUtcTimestamp), new DateTimeZone('UTC')
+                date('Y-m-d H:i:s', $checkUtcTimestamp),
+                new DateTimeZone('UTC')
             );
             if (!$utc) {
                 $checkDate->setTimezone(new DateTimeZone(wp_timezone_string()));
@@ -392,6 +414,27 @@ class Settings extends SettingsParent
     public static function isSpotLockEnabled()
     {
         return self::parentMethodExists(__FUNCTION__) ? parent::{__FUNCTION__}() : false;
+    }
+
+    /**
+     * Is archive disabled?
+     *
+     * @return bool
+     */
+    public static function isArchiveDisabled()
+    {
+        return get_option('fdsus_disable_archive') === 'true';
+    }
+
+    /**
+     * Is the theme's default Previous/Next post navigation disabled on single sheet pages?
+     * Disabled (hidden) by default unless explicitly enabled.
+     *
+     * @return bool
+     */
+    public static function isPostNavigationDisabled()
+    {
+        return get_option('fdsus_enable_post_navigation') !== 'true';
     }
 
     /**

@@ -1,19 +1,22 @@
 <?php
+
 /**
  * Admin Page: Manage Sign-ups
  */
 
 namespace FDSUS\Controller\Admin;
 
-if (!defined('ABSPATH')) exit; // Exit if accessed directly
+if (!defined('ABSPATH')) {
+    exit; // Exit if accessed directly
+}
 
+use FDSUS\Controller\TaskTable as TaskTableController;
 use FDSUS\Id;
+use FDSUS\Lib\Dls\Notice;
 use FDSUS\Model\Capabilities;
 use FDSUS\Model\Settings;
 use FDSUS\Model\Sheet as SheetModel;
 use FDSUS\Model\Signup as SignupModel;
-use FDSUS\Lib\Dls\Notice;
-use FDSUS\Controller\TaskTable as TaskTableController;
 use WP_Post;
 
 class ManageSignups extends PageBase
@@ -55,18 +58,18 @@ class ManageSignups extends PageBase
     public function page()
     {
         $sheetCaps = new Capabilities(SheetModel::POST_TYPE);
-        $signupCaps = new Capabilities(SignupModel::POST_TYPE);
-        if (!current_user_can($sheetCaps->get('edit_posts')) || !current_user_can($signupCaps->get('edit_posts'))) {
-            wp_die(esc_html__('You do not have sufficient permissions to access this page.', 'sign-up-sheets'));
-        }
 
         if (empty($_GET['sheet_id']) || !is_numeric($_GET['sheet_id'])) {
             wp_die(esc_html__('Missing or invalid sheet ID.', 'sign-up-sheets'));
         }
 
         $sheet = new SheetModel((int)$_GET['sheet_id']);
-        if (!is_object($sheet)) {
+        if (!is_object($sheet) || !$sheet->isValid()) {
             wp_die(esc_html__('No sign-up sheet found.', 'sign-up-sheets'));
+        }
+
+        if (!current_user_can($sheetCaps->get('edit_post'), $sheet->ID)) {
+            wp_die(esc_html__('You do not have sufficient permissions to access this page.', 'sign-up-sheets'));
         }
         ?>
 
@@ -75,7 +78,7 @@ class ManageSignups extends PageBase
                 <?php echo esc_html($this->getPageTitle()); ?>
                 <span class="fdsus-manage-h1-suffix">
                     <a href="<?php echo esc_attr(get_permalink($sheet->getData())); ?>" class="add-new-h2 page-title-action"><?php esc_html_e('View Sheet', 'sign-up-sheets'); ?></a>
-                    <?php if (current_user_can($sheetCaps->get('edit_others_posts'))): ?>
+                    <?php if (current_user_can($sheetCaps->get('edit_others_posts'))) : ?>
                         <a href="<?php echo esc_attr(get_edit_post_link($sheet->getData())); ?>" class="add-new-h2 page-title-action"><?php esc_html_e('Edit Sheet', 'sign-up-sheets'); ?></a>
                     <?php endif; ?>
                     <?php do_action('fdsus_manage_signup_h1_suffix', $sheet); ?>
@@ -93,12 +96,13 @@ class ManageSignups extends PageBase
 
             <div class="dls-sus-sheet-details"><?php echo nl2br(wp_kses_post($sheet->post_content)); ?></div>
 
-            <h4><?php esc_html_e('Sign-ups', 'sign-up-sheets'); ?></h4>
+            <?php $taskTableController = new TaskTableController($sheet); ?>
+            <h4 style="display:flex; justify-content:space-between; align-items:center;">
+                <?php esc_html_e('Sign-ups', 'sign-up-sheets'); ?>
+                <?php echo $taskTableController->getClearSelectedButton(); ?>
+            </h4>
 
-            <?php
-            // Tasks
-            $taskTableController = new TaskTableController($sheet);
-            $taskTableController->output();
+            <?php $taskTableController->output();
             ?>
 
         </div><!-- .wrap -->
@@ -128,24 +132,29 @@ class ManageSignups extends PageBase
             return;
         }
 
-        if (isset($_REQUEST['action']) && $_REQUEST['action'] === 'clear') {
-            if ((is_array($idsToClear)
-                    && (!isset($_POST['manage_signup_nonce'])
-                        || !wp_verify_nonce($_POST['manage_signup_nonce'], 'clear-multiple-signups')
-                    )
+        if (
+            (
+                is_array($idsToClear)
+                && (
+                    !isset($_POST['manage_signup_nonce'])
+                    || !wp_verify_nonce($_POST['manage_signup_nonce'], 'clear-multiple-signups')
                 )
-                || (!is_array($idsToClear)
-                    && (!isset($_GET['manage_signup_nonce'])
-                        || !wp_verify_nonce($_GET['manage_signup_nonce'], 'clear-signup_' . $idsToClear)
-                    )
+            )
+            || (
+                !is_array($idsToClear)
+                && (
+                    !isset($_GET['manage_signup_nonce'])
+                    || !wp_verify_nonce($_GET['manage_signup_nonce'], 'clear-signup_' . $idsToClear)
                 )
-            ) {
-                Notice::add(
-                    'error', esc_html__('Manage sign-up sheet nonce not valid', 'sign-up-sheets'), false,
-                    Id::PREFIX . '-manage-signup-nonce-invalid'
-                );
-                return;
-            }
+            )
+        ) {
+            Notice::add(
+                'error',
+                esc_html__('Manage sign-up sheet nonce not valid', 'sign-up-sheets'),
+                false,
+                Id::PREFIX . '-manage-signup-nonce-invalid'
+            );
+            return;
         }
 
         $sheet = new SheetModel($sheetId);
@@ -178,8 +187,9 @@ class ManageSignups extends PageBase
                     array(
                         'post_type' => SheetModel::POST_TYPE,
                         'page'      => $this->menuSlug,
-                        'sheet_id'  => (int)$post->ID
-                    ), 'edit.php'
+                        'sheet_id'  => (int)$post->ID,
+                    ),
+                    'edit.php'
                 )
             )),
             esc_html($this->getPageTitle())
@@ -224,5 +234,4 @@ class ManageSignups extends PageBase
 
         return $pageTitle;
     }
-
 }

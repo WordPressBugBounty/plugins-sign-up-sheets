@@ -3,12 +3,13 @@
 @import "admin/sheet-edit";
 @import "admin/manage";
 @import "admin/settings-page";
+@import "admin/settings-legacy";
 @import "admin/export";
 @import "admin/signup-edit";
 
 .dls-sus-pro {
     background-color: #47c9af;
-    color: #fff;
+    color: #000;
     font-size: .4em;
     font-weight: bold;
     line-height: 1.4;

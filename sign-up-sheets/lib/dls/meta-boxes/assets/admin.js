@@ -1,3 +1,42 @@
+(function($){
+  $(document).ready(function(){
+    function dlsmbInitTomSelect(el){
+      if (typeof TomSelect === 'undefined') return;
+      if (el.dataset.tsInit === '1') return;
+      try {
+        var settings = {
+          plugins: el.multiple ? ['remove_button'] : [],
+          create: false
+        };
+
+        // Remote search: server-rendered <option>s stay as the no-JS fallback; once this
+        // fires, searches go through admin-ajax instead of that bounded list.
+        var ajaxAction = el.dataset.dlsmbAjaxAction;
+        if (ajaxAction) {
+          var ajaxNonce = el.dataset.dlsmbAjaxNonce;
+          settings.valueField = 'value';
+          settings.labelField = 'text';
+          settings.searchField = ['text'];
+          settings.load = function(query, callback){
+            var params = new URLSearchParams({ action: ajaxAction, nonce: ajaxNonce, term: query });
+            var url = (typeof ajaxurl !== 'undefined' ? ajaxurl : '/wp-admin/admin-ajax.php') + '?' + params.toString();
+            fetch(url, { credentials: 'same-origin' })
+              .then(function(response){ return response.json(); })
+              .then(function(data){
+                callback((data && data.success && data.data && data.data.results) ? data.data.results : []);
+              })
+              .catch(function(){ callback(); });
+          };
+        }
+
+        new TomSelect(el, settings);
+        el.dataset.tsInit = '1';
+      } catch(e){}
+    }
+    $('select.dlsmb-enhanced-select[data-dlsmb-ui="tom"]').each(function(){ dlsmbInitTomSelect(this); });
+    $(document).on('focus', 'select.dlsmb-enhanced-select[data-dlsmb-ui="tom"]', function(){ dlsmbInitTomSelect(this); });
+  });
+})(jQuery);
 var dlsmb = {
     //admin_url : '',
     post_id : 0,
@@ -184,10 +223,6 @@ jQuery(document).on('keydown', '.dlsmb-field-type-map #searchInput', function( e
                 dlsmbDefaultDate = $(this).val();
             }
         });
-
-        // Chosen
-        $("#poststuff .chosen-select").chosen({width: "100%"});
-
     });
 
 })(jQuery);

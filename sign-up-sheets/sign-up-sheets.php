@@ -1,11 +1,12 @@
 <?php
+
 /*
 Plugin Name: Sign-up Sheets
 Plugin URI: https://www.fetchdesigns.com/sign-up-sheets-wordpress-plugin/
 Description: Create online sign-up sheets for volunteers, events, and group scheduling.
-Version: 2.3.4
-Requires PHP: 5.5
-Requires at least: 5.5
+Version: 2.4.0
+Requires PHP: 7.2
+Requires at least: 6.0
 Author: Fetch Designs
 Author URI: https://www.fetchdesigns.com/
 Text Domain: sign-up-sheets
@@ -29,7 +30,9 @@ License: GPL2
     Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 */
 
-if (!defined('ABSPATH')) exit; // Exit if accessed directly
+if (!defined('ABSPATH')) {
+    exit; // Exit if accessed directly
+}
 
 if (!defined('FDSUS_FREE_PLUGIN_DIR_PATH')) {
     define('FDSUS_FREE_PLUGIN_DIR_PATH', plugin_dir_path(__FILE__));

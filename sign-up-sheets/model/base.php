@@ -2,14 +2,16 @@
 
 namespace FDSUS\Model;
 
-if (!defined('ABSPATH')) exit; // Exit if accessed directly
+if (!defined('ABSPATH')) {
+    exit; // Exit if accessed directly
+}
 
 use FDSUS\Id;
 use FDSUS\Model\Sheet as SheetModel;
-use FDSUS\Model\Task as TaskModel;
 use FDSUS\Model\Signup as SignupModel;
-use wpdb;
+use FDSUS\Model\Task as TaskModel;
 use WP_Post;
+use wpdb;
 
 class Base
 {
@@ -27,10 +29,8 @@ class Base
 
     /**
      * Constructor
-     *
-     * @param int|WP_Post $signup id or post object
      */
-    public function __construct($signup = 0)
+    public function __construct()
     {
         global $wpdb;
         $this->wpdb = $wpdb;
@@ -58,7 +58,7 @@ class Base
                     'qty' => false,
                     'position' => false,
                     'date' => false,
-                    'is_header' => false
+                    'is_header' => false,
                 ),
             ),
             'signup' => array( // deprecated
@@ -135,7 +135,8 @@ class Base
 
             // Disallow sending the user ID other than the current users without proper permissions
             $signupCaps = new Capabilities(SignupModel::POST_TYPE);
-            if ($k === 'signup_user_id'
+            if (
+                $k === 'signup_user_id'
                 && get_current_user_id() !== (int)$v
                 && !current_user_can($signupCaps->get('edit_others_posts'))
             ) {
@@ -215,7 +216,9 @@ class Base
             $sheetId
         );
         $dates = $this->wpdb->get_row($sql);
-        if (empty($dates) || !is_object($dates)) return false;
+        if (empty($dates) || !is_object($dates)) {
+            return false;
+        }
         return $dates;
     }
 
@@ -278,7 +281,8 @@ class Base
                 array(
                     'post_type' => SheetModel::POST_TYPE,
                     'page'      => 'fdsus-settings',
-                ), 'edit.php'
+                ),
+                'edit.php'
             )
         );
     }

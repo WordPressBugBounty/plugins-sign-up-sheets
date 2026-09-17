@@ -1,15 +1,19 @@
 <?php
+
 /**
  * Sheet Controller
  */
 
 namespace FDSUS\Controller;
 
-if (!defined('ABSPATH')) exit; // Exit if accessed directly
+if (!defined('ABSPATH')) {
+    exit; // Exit if accessed directly
+}
 
 use FDSUS\Id;
 use FDSUS\Lib\Dls\MetaBoxes\MetaBoxes;
 use FDSUS\Lib\Dls\Notice;
+use FDSUS\Lib\Exception;
 use FDSUS\Model\Capabilities;
 use FDSUS\Model\MetaBoxes as MetaBoxesModel;
 use FDSUS\Model\Settings;
@@ -17,7 +21,6 @@ use FDSUS\Model\Sheet as SheetModel;
 use FDSUS\Model\Signup as SignupModel;
 use FDSUS\Model\SignupCollection as SignupCollection;
 use FDSUS\Model\Task as TaskModel;
-use FDSUS\Lib\Exception;
 use WP_Post;
 use WP_Query;
 use wpdb;
@@ -41,11 +44,32 @@ class Sheet extends PostTypeBase
         add_filter('posts_join', array(&$this, 'modifyCollectionJoin'), 10, 2);
         add_action('posts_where', array(&$this, 'modifyCollectionWhere'), 10, 2);
         add_filter('the_content', array(&$this, 'modifyTheContent'));
+        add_filter('next_post_link', array(&$this, 'maybeHidePostNavigationLink'));
+        add_filter('previous_post_link', array(&$this, 'maybeHidePostNavigationLink'));
         add_action('gdlr_core_print_page_builder', array(&$this, 'goodlayersWorkaround'), 10, 0);
         add_action('wp', array(&$this, 'maybeAddSheetNotices'), 0);
         add_filter('bulk_actions-edit-' . SheetModel::POST_TYPE, array(&$this, 'modifyBulkActions'), 10, 1);
+        add_filter('use_block_editor_for_post_type', array(&$this, 'disableBlockEditor'), 10, 2);
 
         parent::__construct();
+    }
+
+    /**
+     * Keep the classic editor for the sheet post type even though show_in_rest
+     * is enabled (required for the Gutenberg block live preview via REST API).
+     * Classic editor keeps better emphasis on more important meta fields.
+     *
+     * @param bool   $useBlockEditor Whether to use the block editor.
+     * @param string $postType       The post type slug.
+     *
+     * @return bool
+     */
+    public function disableBlockEditor(bool $useBlockEditor, string $postType): bool
+    {
+        if ($postType === SheetModel::POST_TYPE) {
+            return false;
+        }
+        return $useBlockEditor;
     }
 
     /**
@@ -53,6 +77,9 @@ class Sheet extends PostTypeBase
      */
     public function addPostType()
     {
+        // Check if archive should be disabled via settings
+        $hasArchive = Settings::isArchiveDisabled() ? false : SheetModel::getBaseSlug();
+
         $args = array(
             'labels' => $this->getPostTypeLabels(SheetModel::getName(true), SheetModel::getName()),
             'hierarchical'        => false,
@@ -60,7 +87,7 @@ class Sheet extends PostTypeBase
                 'title',
                 'editor',
                 'revisions',
-                'author'
+                'author',
             ),
             'public'              => true,
             'show_ui'             => true,
@@ -68,14 +95,15 @@ class Sheet extends PostTypeBase
             'show_in_nav_menus'   => true,
             'publicly_queryable'  => true,
             'exclude_from_search' => false,
-            'has_archive'         => SheetModel::getBaseSlug(),
+            'has_archive'         => $hasArchive,
             'query_var'           => true,
             'can_export'          => true,
             'rewrite'             => array('slug' => SheetModel::getBaseSlug()),
             'capability_type'     => SheetModel::POST_TYPE,
             'map_meta_cap'        => true,
             'capabilities'        => $this->getAddCapsArray(SheetModel::POST_TYPE),
-            'menu_icon' => 'data:image/svg+xml;base64,' . base64_encode('<svg xmlns="http://www.w3.org/2000/svg" style="isolation:isolate" viewBox="0 0 24 24" aria-hidden="true"><defs><clipPath id="a"><path d="M0 0H24V24H0z"/></clipPath></defs><g clip-path="url(#a)"><path fill="#a7aaad" d="M8.11 20c-.822-.222-2.083 1.278-3.069 2.056A11.1 11.1 0 0 0 9.315 24v-.056C9.205 22.5 9.918 20.5 8.11 20zM0 12.167c0 3.222 1.26 6.166 3.288 8.333 1.863-2.5 4-4.556 7.123-5.722 1.425-.5 2.685-1.945 3.671-3.278 1.589-2.278 2.904-4.778 4.329-7.167.931-.722 1.863.5 1.26 1.723-.493 1.277-.876 2.555-1.479 3.777-1.754 3.278-2.63 6.723-2.302 10.389.11 1.445.384 2.722-.109 3.5C20.548 22.111 24 17.556 24 12.167 24 5.444 18.63 0 12 0S0 5.444 0 12.167zm5.808-1c.11-1.778 1.48-3.056 3.124-2.945 1.589.111 2.958 1.611 2.849 3.222-.055 1.667-1.534 3-3.178 2.889-1.699-.055-2.85-1.444-2.795-3.166z"/></g></svg>')
+            'show_in_rest'        => true,
+            'menu_icon' => 'data:image/svg+xml;base64,' . base64_encode('<svg xmlns="http://www.w3.org/2000/svg" style="isolation:isolate" viewBox="0 0 24 24" aria-hidden="true"><defs><clipPath id="a"><path d="M0 0H24V24H0z"/></clipPath></defs><g clip-path="url(#a)"><path fill="#a7aaad" d="M8.11 20c-.822-.222-2.083 1.278-3.069 2.056A11.1 11.1 0 0 0 9.315 24v-.056C9.205 22.5 9.918 20.5 8.11 20zM0 12.167c0 3.222 1.26 6.166 3.288 8.333 1.863-2.5 4-4.556 7.123-5.722 1.425-.5 2.685-1.945 3.671-3.278 1.589-2.278 2.904-4.778 4.329-7.167.931-.722 1.863.5 1.26 1.723-.493 1.277-.876 2.555-1.479 3.777-1.754 3.278-2.63 6.723-2.302 10.389.11 1.445.384 2.722-.109 3.5C20.548 22.111 24 17.556 24 12.167 24 5.444 18.63 0 12 0S0 5.444 0 12.167zm5.808-1c.11-1.778 1.48-3.056 3.124-2.945 1.589.111 2.958 1.611 2.849 3.222-.055 1.667-1.534 3-3.178 2.889-1.699-.055-2.85-1.444-2.795-3.166z"/></g></svg>'),
         );
         register_post_type(SheetModel::POST_TYPE, $args);
     }
@@ -87,7 +115,7 @@ class Sheet extends PostTypeBase
      */
     public function initMetaboxes()
     {
-        $metaBoxesModel = new MetaBoxesModel;
+        $metaBoxesModel = new MetaBoxesModel();
         $metaBoxes = $metaBoxesModel->get();
         foreach ($metaBoxes as $metaBox) {
             new MetaBoxes($metaBox);
@@ -122,6 +150,16 @@ class Sheet extends PostTypeBase
         );
         $submittedTaskIds = array();
 
+        // Task ids that actually belong to this sheet, per post_parent lookup.
+        // Only these may be updated or deleted; a submitted id outside this set
+        // is either another sheet's task or an unrelated post and must be rejected.
+        $validTaskIds = array();
+        if (!empty($prevTasks) && is_array($prevTasks)) {
+            foreach ($prevTasks as $task) {
+                $validTaskIds[] = (string) $task->ID;
+            }
+        }
+
         /**
          * Filter metaValue at the start of processing of the task save
          *
@@ -138,6 +176,12 @@ class Sheet extends PostTypeBase
         $i = 0;
 
         foreach ($metaValue as $key => $data) {
+            if (isset($data['id']) && $data['id'] !== '' && !in_array((string) $data['id'], $validTaskIds, true)) {
+                $err++;
+                $this->addAdminNotice(esc_html__('You are not authorized to modify this task.', 'sign-up-sheets'));
+                continue;
+            }
+
             if (isset($data['id']) && $data['id'] !== '') {
                 $submittedTaskIds[] = (string) $data['id'];
             }
@@ -176,7 +220,7 @@ class Sheet extends PostTypeBase
             }
             $i++;
         }
-        reset( $metaValue );
+        reset($metaValue);
 
         // Queue for removal: tasks that are no longer in the list
         /** $prevTasks TaskModel[] */
@@ -270,7 +314,9 @@ class Sheet extends PostTypeBase
      */
     public function addAdminNotice($text)
     {
-        if (!is_admin()) return;
+        if (!is_admin()) {
+            return;
+        }
 
         $notices = get_transient(Id::PREFIX . '_admin_notices');
         if (empty($notices)) {
@@ -290,7 +336,8 @@ class Sheet extends PostTypeBase
      */
     public function modifyCollectionJoin($join, $wpQuery)
     {
-        if (is_admin() || is_single()
+        if (
+            is_admin() || is_single()
             || empty($wpQuery->query['post_type'])
             || $wpQuery->query['post_type'] !== SheetModel::POST_TYPE
         ) {
@@ -318,7 +365,8 @@ class Sheet extends PostTypeBase
      */
     public function modifyCollectionWhere($where, $wpQuery)
     {
-        if (is_admin() || is_single()
+        if (
+            is_admin() || is_single()
             || empty($wpQuery->query['post_type'])
             || $wpQuery->query['post_type'] !== SheetModel::POST_TYPE
         ) {
@@ -329,7 +377,8 @@ class Sheet extends PostTypeBase
         global $wpdb;
 
         // Ignore sheet dates in past if not using task date
-        $where .= $wpdb->prepare("AND IF (
+        $where .= $wpdb->prepare(
+            "AND IF (
             sheet_date.meta_value IS NOT NULL
             AND sheet_date.meta_value <> ''
             AND sheet_date.meta_value < %s
@@ -348,9 +397,10 @@ class Sheet extends PostTypeBase
      *
      * @return string
      */
-    function modifyTheContent($content)
+    public function modifyTheContent($content)
     {
-        if (post_password_required(get_the_ID())
+        if (
+            post_password_required(get_the_ID())
             || !is_singular()
             || !is_main_query()
             || get_post_type() !== SheetModel::POST_TYPE
@@ -361,7 +411,7 @@ class Sheet extends PostTypeBase
         // Before
         ob_start();
         fdsus_the_signup_form_response();
-        if (dlssus_has_sheet_date() && empty($_GET['task_id'])): ?>
+        if (dlssus_has_sheet_date() && empty($_GET['task_id'])) : ?>
             <p class="dls-sus-sheet-date">
                 <?php esc_html_e('Date', 'sign-up-sheets'); ?>:
                 <?php echo dlssus_field('date'); ?>
@@ -380,6 +430,37 @@ class Sheet extends PostTypeBase
         }
 
         return $before . $content . $after;
+    }
+
+    /**
+     * Hide the theme's default Previous/Next post links on single sheet
+     * pages when post navigation is disabled in settings.
+     *
+     * Note: only the first parameter is declared here on purpose. WordPress
+     * core has changed the number of arguments passed to the next_post_link
+     * and previous_post_link filters across versions, and a theme calling
+     * these functions with its own argument count can trigger a "too few
+     * arguments" fatal if this method declares more parameters than are
+     * actually passed. The current post is fetched via get_post() instead
+     * of relying on a filter-supplied argument.
+     *
+     * @param string $output
+     *
+     * @return string
+     */
+    public function maybeHidePostNavigationLink($output)
+    {
+        $post = get_post();
+
+        if (
+            !$post
+            || $post->post_type !== SheetModel::POST_TYPE
+            || !Settings::isPostNavigationDisabled()
+        ) {
+            return $output;
+        }
+
+        return '';
     }
 
     /**
@@ -412,14 +493,16 @@ class Sheet extends PostTypeBase
     public function maybeAddSheetNotices()
     {
         // Skip if not a sheet post type and doesn't have a shortcode
-        if ((get_post_type() != SheetModel::POST_TYPE || !is_singular() || !is_main_query())
+        if (
+            (get_post_type() != SheetModel::POST_TYPE || !is_singular() || !is_main_query())
             && !has_shortcode(get_the_content(), 'sign_up_sheet')
         ) {
             return;
         }
 
         // Successful Sign-up
-        if (isset($_GET['action']) && $_GET['action'] === 'signup'
+        if (
+            isset($_GET['action']) && $_GET['action'] === 'signup'
             && isset($_GET['status']) && $_GET['status'] === 'success'
             && !empty($_GET['tasks'])
         ) {
@@ -476,7 +559,8 @@ class Sheet extends PostTypeBase
      *
      * @return mixed
      */
-    function modifyBulkActions($actions) {
+    public function modifyBulkActions($actions)
+    {
         if (!current_user_can($this->sheetCaps->get('edit_others_posts'))) {
             unset($actions['edit']);
             unset($actions['inline hide-if-no-js']);
@@ -485,15 +569,15 @@ class Sheet extends PostTypeBase
         return $actions;
     }
 
-//    function restrictDirectAddNewAccess() {
-//        $restricted_roles = ['author', 'contributor']; // Roles that cannot add new posts
-//        $current_user = wp_get_current_user();
-//
-//        if (array_intersect($restricted_roles, $current_user->roles) && isset($_GET['post_type']) && $_GET['post_type'] === 'sign_up_sheet') {
-//            if (basename($_SERVER['PHP_SELF']) === 'post-new.php') {
-//                wp_die('You do not have permission to create new Sign-up Sheets.');
-//            }
-//        }
-//    }
-//    add_action('admin_init', 'restrict_direct_add_new_access');
+    //    function restrictDirectAddNewAccess() {
+    //        $restricted_roles = ['author', 'contributor']; // Roles that cannot add new posts
+    //        $current_user = wp_get_current_user();
+    //
+    //        if (array_intersect($restricted_roles, $current_user->roles) && isset($_GET['post_type']) && $_GET['post_type'] === 'sign_up_sheet') {
+    //            if (basename($_SERVER['PHP_SELF']) === 'post-new.php') {
+    //                wp_die('You do not have permission to create new Sign-up Sheets.');
+    //            }
+    //        }
+    //    }
+    //    add_action('admin_init', 'restrict_direct_add_new_access');
 }

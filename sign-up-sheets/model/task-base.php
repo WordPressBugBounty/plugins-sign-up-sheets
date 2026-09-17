@@ -1,35 +1,41 @@
 <?php
+
 /**
  * Task Base Model
  */
 
+declare(strict_types=1);
+
 namespace FDSUS\Model;
 
-if (!defined('ABSPATH')) exit; // Exit if accessed directly
+if (!defined('ABSPATH')) {
+    exit; // Exit if accessed directly
+}
 
 use FDSUS\Id;
 use FDSUS\Lib\Exception;
 use FDSUS\Model\Sheet as SheetModel;
 use FDSUS\Model\Signup as SignupModel;
 use FDSUS\Model\SignupCollection as SignupCollection;
-use WP_Post;
+use FDSUS\Utils;
 use WP_Error;
+use WP_Post;
 
 /**
  * Class Task
  *
- * @property int    ID
- * @property string post_title
- * @property int    post_parent
- * @property string dlssus_date // use getDate() on Pro to account for getting task or sheet date
- * @property int    dlssus_qty
- * @property string dlssus_task_row_type
- * @property bool   dlssus_is_active
+ * @property int $ID
+ * @property string $post_title
+ * @property int $post_parent
+ * @property string $dlssus_date use getDate() on Pro to account for getting task or sheet date
+ * @property int $dlssus_qty
+ * @property string $dlssus_task_row_type
+ * @property bool $dlssus_is_active
  */
 class TaskBase extends Base
 {
     /** @var WP_Post */
-    protected $_data;
+    protected $wpPost;
 
     /** @var SheetModel */
     protected $sheet;
@@ -38,7 +44,7 @@ class TaskBase extends Base
     protected static $defaultBaseSlug = 'task';
 
     /** @var string  */
-    const POST_TYPE = 'dlssus_task';
+    public const POST_TYPE = 'dlssus_task';
 
     /** @var SignupModel[] */
     protected $signups;
@@ -69,7 +75,7 @@ class TaskBase extends Base
      */
     protected function init($taskId)
     {
-        $this->_data = $this->get($taskId);
+        $this->wpPost = $this->get($taskId);
     }
 
     /**
@@ -206,6 +212,10 @@ class TaskBase extends Base
      */
     public function update($fields)
     {
+        if (get_post_type($this->ID) !== self::POST_TYPE) {
+            return new WP_Error('invalid_task', esc_html__('Invalid task.', 'sign-up-sheets'));
+        }
+
         // Clean Data
         $cleanFields = $this->cleanArray($fields);
         if (isset($cleanFields['date'])) {
@@ -235,7 +245,8 @@ class TaskBase extends Base
         );
         $task_id = wp_update_post($myPost, true);
         if (is_wp_error($task_id)) {
-            return new WP_Error('update_task_err',
+            return new WP_Error(
+                'update_task_err',
                 sprintf(
                     /* translators: %s is replaced with the task title */
                     esc_html__('Error updating the task "%s"', 'sign-up-sheets'),
@@ -252,9 +263,9 @@ class TaskBase extends Base
         /**
          * Filter allowed meta fields before task save
          *
-         * @param array $meta
-         * @param array $cleanFields
-         * @param int   $sheetId
+         * @param array    $meta
+         * @param array    $cleanFields
+         * @param int|null $sheetId
          *
          * @return array
          * @since 2.2
@@ -279,6 +290,9 @@ class TaskBase extends Base
     {
         if (empty($id)) {
             $id = $this->ID;
+        }
+        if (get_post_type($id) !== self::POST_TYPE) {
+            return new WP_Error('invalid_task', esc_html__('Invalid task.', 'sign-up-sheets'));
         }
         $result = wp_delete_post($id, true);
         if ($result === false) {
@@ -313,34 +327,64 @@ class TaskBase extends Base
         // Set is_active
         $post->dlssus_is_active = false;
         $parentSheet = $this->getSheet($post->post_parent);
-        if (!$parentSheet) {
-            $parentSheetUseTaskDate = '';
-            $parentSheetEndDate = '';
-        } else {
-            $parentSheetUseTaskDate = $parentSheet->dlssus_date;
-            $parentSheetEndDate = is_null($parentSheet->dlssus_use_task_dates) ? '' : $parentSheet->dlssus_use_task_dates;
+        $sheetUsesTaskDates = false;
+        $sheetDate = '';
+        if ($parentSheet) {
+            $sheetUsesTaskDates = ((string)$parentSheet->dlssus_use_task_dates === 'true');
+            $sheetDate = !empty($parentSheet->dlssus_date) ? (string)$parentSheet->dlssus_date : '';
         }
 
-        if (
-            $post->post_status == 'publish'
-            && (
-                empty($post->dlssus_date)
-                || (strtotime($post->dlssus_date) + 864000) > current_time('timestamp')
-            )
-            || (
-                $parentSheetUseTaskDate != "true"
-                &&
-                ((strtotime($parentSheetEndDate) + 864000) > current_time('timestamp')
-                    || empty($parentSheetEndDate))
-            )
-        ) {
+        $nowTs = current_time('timestamp');
+        $tenDays = 864000; // 10 days buffer
+
+        // Task-level date logic: active if no task date set, or date is within next 10 days
+        $isActivePerTaskDate = false;
+        if (empty($post->dlssus_date)) {
+            $isActivePerTaskDate = true;
+        } elseif (is_string($post->dlssus_date)) {
+            $taskTs = strtotime($post->dlssus_date);
+            if ($taskTs !== false) {
+                $isActivePerTaskDate = ($taskTs + $tenDays) > $nowTs;
+            }
+        }
+
+        // Sheet-level date logic (only when sheet does not use task dates)
+        $isActivePerSheetDate = false;
+        if (!$sheetUsesTaskDates) {
+            if ($sheetDate !== '') {
+                $sheetTs = strtotime($sheetDate);
+                if ($sheetTs !== false) {
+                    $isActivePerSheetDate = ($sheetTs + $tenDays) > $nowTs;
+                }
+            } else {
+                // No sheet date means treat as active under this branch
+                $isActivePerSheetDate = true;
+            }
+        }
+
+        if ($post->post_status === 'publish' && ($isActivePerTaskDate || $isActivePerSheetDate)) {
             $post->dlssus_is_active = true;
         }
 
         // Meta fields
         foreach ($metaFields as $key => $value) {
             if (strpos($key, Id::PREFIX . '_') === 0) {
-                $post->{$key} = current($value);
+                // dlssus_date is always single-value; never let duplicate/corrupted
+                // postmeta rows (e.g. leftover legacy migration data) collapse it
+                // into an array, since every consumer expects a scalar date string.
+                if ($key === Id::PREFIX . '_date') {
+                    $single = is_array($value) ? reset($value) : $value;
+                    $post->{$key} = Utils::safeMaybeUnserialize($single);
+                    continue;
+                }
+
+                // For multi-value meta (e.g., checkboxes saved as repeated rows), return an array of values
+                if (is_array($value) && count($value) > 1) {
+                    $post->{$key} = array_map(array('FDSUS\\Utils', 'safeMaybeUnserialize'), $value);
+                } else {
+                    $single = is_array($value) ? current($value) : $value;
+                    $post->{$key} = Utils::safeMaybeUnserialize($single);
+                }
             }
         }
     }
@@ -459,7 +503,7 @@ class TaskBase extends Base
      */
     public function getData()
     {
-        return $this->_data;
+        return $this->wpPost;
     }
 
     /**
@@ -469,7 +513,7 @@ class TaskBase extends Base
      */
     public function isValid()
     {
-        return is_object($this->_data) && !empty($this->ID);
+        return is_object($this->wpPost) && !empty($this->ID);
     }
 
     /**
@@ -486,13 +530,25 @@ class TaskBase extends Base
     }
 
     /**
+     * Is closed for new signups?
+     * Checks if task is closed based on close-before-date setting from parent sheet
+     *
+     * @return bool
+     */
+    public function isClosedForSignups()
+    {
+        return $this->isExpired();
+    }
+
+    /**
      * Get Sign-up Link
      *
      * @param string $linkText override the default link text
      *
      * @return string
      */
-    public function getSignupLink($linkText = '') {
+    public function getSignupLink($linkText = '')
+    {
         if (empty($linkText)) {
             $linkText = esc_html__('Sign up &raquo;', 'sign-up-sheets');
         }
@@ -516,13 +572,13 @@ class TaskBase extends Base
      */
     public function __get($name)
     {
-        if (is_object($this->_data) && property_exists($this->_data, $name)) {
+        if (is_object($this->wpPost) && property_exists($this->wpPost, $name)) {
             // Clean Int
             if (in_array($name, array('ID', 'post_parent', 'dlssus_qty'))) {
-                return (int)$this->_data->$name;
+                return (int)$this->wpPost->$name;
             }
 
-            return $this->_data->$name;
+            return $this->wpPost->$name;
         }
 
         return null;
@@ -538,8 +594,8 @@ class TaskBase extends Base
      */
     public function __set($name, $value)
     {
-        if (is_object($this->_data) && property_exists($this->_data, $name)) {
-            $this->_data->$name = $value;
+        if (is_object($this->wpPost) && property_exists($this->wpPost, $name)) {
+            $this->wpPost->$name = $value;
             return true;
         }
 
@@ -555,6 +611,6 @@ class TaskBase extends Base
      */
     public function __isset($name)
     {
-        return isset($this->_data->$name);
+        return isset($this->wpPost->$name);
     }
 }

@@ -1,17 +1,19 @@
 <?php
+
 /**
  * TaskTable
  */
 
 namespace FDSUS\Model;
 
-if (!defined('ABSPATH')) exit; // Exit if accessed directly
+if (!defined('ABSPATH')) {
+    exit; // Exit if accessed directly
+}
 
 use FDSUS\Model\Sheet as SheetModel;
 
 class TaskTable
 {
-
     /** @var TaskTableRow[]  */
     public $rows = array();
 
@@ -168,5 +170,4 @@ class TaskTable
     {
         return $this->arrayKeyLast($this->rows);
     }
-
 }

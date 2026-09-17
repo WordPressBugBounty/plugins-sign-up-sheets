@@ -1,4 +1,5 @@
 <?php
+
 /**
  * Template for display the user sign-ups listing
  *
@@ -11,7 +12,9 @@
  * @version     1.0.0 (template file version)
  */
 
-if (!defined('ABSPATH')) exit; // Exit if accessed directly
+if (!defined('ABSPATH')) {
+    exit; // Exit if accessed directly
+}
 
 /** @var array $args */
 
@@ -34,8 +37,8 @@ $taskTitleLabel = $args['task_title_label'];
     </tr>
     </thead>
     <tbody>
-    <?php foreach ($rows as $row): ?>
-        <tr class="<?php echo ($row['sheet']->isExpired() || $row['task']->isExpired()) ? 'dls-sus-task-expired' : '' ?>">
+    <?php foreach ($rows as $row) : ?>
+        <tr class="<?php echo ($row['sheet']->isClosedForSignups() || $row['task']->isClosedForSignups()) ? 'dls-sus-task-expired' : '' ?>">
             <td class="fdsus-col-date-added">
                 <?php echo $row['date_added']
                     ? date(get_option('date_format'), strtotime($row['date_added']))
@@ -47,13 +50,13 @@ $taskTitleLabel = $args['task_title_label'];
                 <div class="fdsus-task-date"><?php echo $row['task_date']
                         ? date(get_option('date_format'), strtotime($row['task_date'])) : '' ?>
                 </div>
-                <?php if (empty($row['task_additional'])): ?>
+                <?php if (empty($row['task_additional'])) : ?>
                     <span class="fdsus-task-title"><?php echo esc_html($row['task']->post_title) ?></span>
-                <?php else: ?>
+                <?php else : ?>
                     <details>
                         <summary class="fdsus-task-title"><?php echo esc_html($row['task']->post_title) ?></summary>
-                        <?php if (is_array($row['task_additional'])): ?>
-                            <?php foreach ($row['task_additional'] as $additional): ?>
+                        <?php if (is_array($row['task_additional'])) : ?>
+                            <?php foreach ($row['task_additional'] as $additional) : ?>
                                 <dl class="fdsus-task-details">
                                     <dt><?php echo esc_html($additional['label']) ?></dt>
                                     <dd><?php echo esc_html($additional['value']) ?></dd>
@@ -64,21 +67,21 @@ $taskTitleLabel = $args['task_title_label'];
                 <?php endif; ?>
             </td>
             <td class="fdsus-col-task-signup">
-                <?php if (empty($row['signup_additional'])): ?>
+                <?php if (empty($row['signup_additional'])) : ?>
                     <span class="fdsus-actions"><?php
                         fdsus_scode_user_sign_ups_actions($row);
-                        ?></span><span class="fdsus-signup-name"><?php
-                        echo esc_html($row['firstname'] . ' ' . $row['lastname']);
-                        ?></span>
-                <?php else: ?>
+                    ?></span><span class="fdsus-signup-name"><?php
+                    echo esc_html($row['firstname'] . ' ' . $row['lastname']);
+?></span>
+                <?php else : ?>
                     <details>
                         <summary><span class="fdsus-signup-summary-wrap"><span class="fdsus-actions"><?php
-                                    fdsus_scode_user_sign_ups_actions($row);
-                                    ?></span><span class="fdsus-signup-name"><?php
-                                    echo esc_html($row['firstname'] . ' ' . $row['lastname'])
-                                    ?></span></span></summary>
-                        <?php if (!empty($row['signup_additional']) && is_array($row['signup_additional'])): ?>
-                            <?php foreach ($row['signup_additional'] as $additional): ?>
+                                fdsus_scode_user_sign_ups_actions($row);
+                        ?></span><span class="fdsus-signup-name"><?php
+                    echo esc_html($row['firstname'] . ' ' . $row['lastname'])
+?></span></span></summary>
+                        <?php if (!empty($row['signup_additional']) && is_array($row['signup_additional'])) : ?>
+                            <?php foreach ($row['signup_additional'] as $additional) : ?>
                                 <dl class="fdsus-signup-details">
                                     <dt><?php echo esc_html($additional['label']) ?></dt>
                                     <dd><?php echo esc_html($additional['value']) ?></dd>
@@ -88,7 +91,7 @@ $taskTitleLabel = $args['task_title_label'];
                     </details>
                 <?php endif; ?>
 
-                <?php if ($row['sheet']->isExpired() || $row['task']->isExpired()): ?>
+                <?php if ($row['sheet']->isClosedForSignups() || $row['task']->isClosedForSignups()) : ?>
                     <span class="fdsus-signups-closed"><?php esc_html_e('Sign-ups Closed', 'sign-up-sheets') ?></span>
                 <?php endif; ?>
             </td>

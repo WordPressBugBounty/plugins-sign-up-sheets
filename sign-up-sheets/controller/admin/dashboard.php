@@ -1,17 +1,19 @@
 <?php
+
 /**
  * Admin Page: Dashboard
  */
 
 namespace FDSUS\Controller\Admin;
 
-if (!defined('ABSPATH')) exit; // Exit if accessed directly
+if (!defined('ABSPATH')) {
+    exit; // Exit if accessed directly
+}
 
 use FDSUS\Model\Sheet as SheetModel;
 
 class Dashboard
 {
-
     public function __construct()
     {
         add_filter('dashboard_glance_items', array(&$this, 'addToGlance'), 10, 1);
@@ -24,7 +26,7 @@ class Dashboard
      *
      * @return array
      */
-    function addToGlance($items = array())
+    public function addToGlance($items = array())
     {
         $postTypesToAdd = array(SheetModel::POST_TYPE);
         foreach ($postTypesToAdd as $type) {
@@ -48,5 +50,4 @@ class Dashboard
 
         return $items;
     }
-
 }

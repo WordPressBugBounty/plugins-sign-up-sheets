@@ -24,16 +24,16 @@
     $(document).on('click', '.fdsus-export-dropdown .fdsus-dropdown-toggle', function(e) {
         e.preventDefault();
         e.stopPropagation();
-        
+
         var $toggle = $(this);
         var $dropdown = $toggle.closest('.fdsus-export-dropdown');
         var $menu = $dropdown.find('.fdsus-dropdown-menu');
         var isExpanded = $toggle.attr('aria-expanded') === 'true';
-        
+
         // Close all other dropdowns
         $('.fdsus-export-dropdown .fdsus-dropdown-menu').hide();
         $('.fdsus-export-dropdown .fdsus-dropdown-toggle').attr('aria-expanded', 'false');
-        
+
         if (!isExpanded) {
             $menu.show();
             $toggle.attr('aria-expanded', 'true');
@@ -115,9 +115,6 @@
                 $('.dls-sus-expand-all-postbox').text('- Collapse All');
             }
         }
-
-        // Admin Metabox
-        $(".dls_sus.metabox-holder .chosen-select").chosen({width: "100%"});
 
         // Migrate status
         if ($('.dlssus-migrate-status').length != 0) {
@@ -268,15 +265,6 @@
 
     });
 
-    // Fix focus issue on mobile devices
-    $('.postbox-container table tbody input, .postbox-container table tbody textarea').not(':hidden').on('click', function () {
-        const elem = $(this);
-        elem.focus();
-        const str = elem.val();
-        elem.val('');
-        elem.val(str);
-    });
-
     $('#select-all-clear').click(function () {
         $('input:checkbox').not(this).prop('checked', this.checked);
     });
@@ -342,4 +330,284 @@ class ToggleTip {
 const toggleTips = document.querySelectorAll('.fdsus-toggletip');
 toggleTips.forEach((toggleTipEl) => {
     new ToggleTip(toggleTipEl);
+});
+
+// ---- Modern Settings Page ----
+(function () {
+    if (!document.querySelector('.fdsus-settings')) return;
+
+    // Conditional fields: show_when
+    const condConditionCache = new WeakMap();
+    document.querySelectorAll('.fdsus-settings-field[data-show-when]').forEach(function (field) {
+        condConditionCache.set(field, JSON.parse(field.dataset.showWhen));
+    });
+
+    function fdsusEvalConditions() {
+        const condFields = document.querySelectorAll('.fdsus-settings-field[data-show-when]');
+        condFields.forEach(function (field) {
+            const conditions = condConditionCache.get(field);
+            const show = Object.keys(conditions).every(function (depName) {
+                const input = document.getElementById(depName) || document.querySelector('[name="' + depName + '"]');
+                if (!input) return true;
+                const current = input.type === 'checkbox' ? (input.checked ? 'true' : '') : input.value;
+                return current === conditions[depName];
+            });
+            field.classList.toggle('fdsus-settings-field--cond-hidden', !show);
+            if (show) field.removeAttribute('hidden');
+        });
+    }
+
+    fdsusEvalConditions();
+    document.addEventListener('change', function (e) {
+        if (e.target.closest('.fdsus-settings-form')) fdsusEvalConditions();
+    });
+
+    // Search: filter fields and sections
+    const search = document.getElementById('fdsus-settings-search');
+    if (search) {
+        let statusTimer;
+        search.addEventListener('input', function () {
+            const q = this.value.toLowerCase().trim();
+            let visibleSections = 0;
+
+            document.querySelectorAll('.fdsus-settings-section').forEach(function (section) {
+                let anyVisible = false;
+                const sectionTitle = (section.querySelector('.fdsus-settings-section-title')?.textContent || '').toLowerCase();
+                const sectionMatch = !q || sectionTitle.includes(q);
+
+                section.querySelectorAll('.fdsus-settings-field').forEach(function (field) {
+                    // Skip fields hidden by show_when conditions — not visible regardless of search
+                    if (field.hasAttribute('hidden') || field.classList.contains('fdsus-settings-field--cond-hidden')) {
+                        return;
+                    }
+                    const text = field.dataset.searchable || field.dataset.label || '';
+                    const match = !q || sectionMatch || text.includes(q);
+                    field.classList.toggle('fdsus-settings-field--hidden', !match);
+                    if (match) anyVisible = true;
+                });
+
+                const hide = !!q && !anyVisible;
+                section.classList.toggle('fdsus-settings-section--hidden', hide);
+                if (!hide) visibleSections++;
+
+                document.querySelectorAll('.fdsus-settings-nav-item').forEach(function (navItem) {
+                    const link = navItem.querySelector('a');
+                    if (link && link.getAttribute('href') === '#' + section.id) {
+                        navItem.classList.toggle('fdsus-settings-nav-item--hidden', hide);
+                    }
+                });
+            });
+
+            const filterNote = document.querySelector('.fdsus-settings-filter-note');
+            if (filterNote) {
+                filterNote.hidden = !q;
+                const fqEl = filterNote.querySelector('.fdsus-settings-filter-note-query');
+                if (fqEl) fqEl.textContent = q;
+            }
+
+            const noResults = document.querySelector('.fdsus-settings-no-results');
+            const allHidden = !!q && visibleSections === 0;
+            if (noResults) {
+                noResults.classList.toggle('is-visible', allHidden);
+                const qEl = noResults.querySelector('.fdsus-settings-no-results-query');
+                if (qEl) qEl.textContent = q;
+            }
+
+            // Debounced live-region announcement so screen readers get one message per query
+            const statusEl = document.getElementById('fdsus-search-status');
+            if (statusEl) {
+                clearTimeout(statusTimer);
+                statusTimer = setTimeout(function () {
+                    const i18n = window.wp && window.wp.i18n;
+                    if (!q) {
+                        statusEl.textContent = '';
+                    } else if (allHidden) {
+                        statusEl.textContent = i18n
+                            ? i18n.sprintf(i18n.__('No settings found for “%s”.', 'sign-up-sheets'), q)
+                            : 'No settings found for “' + q + '”.';
+                    } else {
+                        statusEl.textContent = i18n
+                            ? i18n.sprintf(
+                                i18n._n('%1$d section found for “%2$s”.', '%1$d sections found for “%2$s”.', visibleSections, 'sign-up-sheets'),
+                                visibleSections,
+                                q
+                            )
+                            : visibleSections + (visibleSections === 1 ? ' section' : ' sections') + ' found for “' + q + '”.';
+                    }
+                }, 400);
+            }
+        });
+    }
+
+    // Clear-search link in filter note
+    const clearBtn = document.querySelector('.fdsus-settings-filter-clear');
+    if (clearBtn && search) {
+        clearBtn.addEventListener('click', function () {
+            search.value = '';
+            search.dispatchEvent(new Event('input'));
+            search.focus();
+        });
+    }
+
+    // Smooth-scroll to a target element with a fixed max duration, regardless of
+    // distance. Native scrollIntoView({behavior:'smooth'}) scales duration with
+    // distance, which makes far-away jumps feel like a long, disorienting ride.
+    const easeOutCubic = function (t) {
+        return 1 - Math.pow(1 - t, 3);
+    };
+
+    const smoothScrollTo = function (target, maxDuration) {
+        if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+            target.scrollIntoView();
+            return;
+        }
+
+        const startY = window.pageYOffset;
+        const endY = startY + target.getBoundingClientRect().top;
+        const distance = endY - startY;
+        if (distance === 0) return;
+
+        const duration = maxDuration || 350;
+        let startTime = null;
+
+        const step = function (timestamp) {
+            if (startTime === null) startTime = timestamp;
+            const progress = Math.min((timestamp - startTime) / duration, 1);
+            window.scrollTo(0, startY + distance * easeOutCubic(progress));
+            if (progress < 1) window.requestAnimationFrame(step);
+        };
+
+        window.requestAnimationFrame(step);
+    };
+
+    // Hash routing: intercept sidebar nav clicks
+    document.querySelectorAll('.fdsus-settings-nav a').forEach(function (link) {
+        link.addEventListener('click', function (e) {
+            e.preventDefault();
+            const hash = this.getAttribute('href');
+            history.pushState(null, '', hash);
+            const target = document.querySelector(hash);
+            if (target) {
+                smoothScrollTo(target);
+            }
+        });
+    });
+
+    // Scroll to hash on load
+    if (window.location.hash) {
+        try {
+            const target = document.querySelector(window.location.hash);
+            if (target) setTimeout(function () { target.scrollIntoView(); }, 50);
+        } catch (e) {
+            // malformed hash — ignore
+        }
+    }
+
+    // Scroll spy: highlight active nav item and update URL hash
+    if ('IntersectionObserver' in window) {
+        let userHasScrolled = false;
+        window.addEventListener('scroll', function () { userHasScrolled = true; }, { once: true, passive: true });
+
+        const spyObserver = new IntersectionObserver(function (entries) {
+            entries.forEach(function (entry) {
+                if (!entry.isIntersecting) return;
+                const id = entry.target.dataset.sectionId;
+                document.querySelectorAll('.fdsus-settings-nav-item').forEach(function (item) {
+                    item.classList.toggle('is-active', item.dataset.section === id);
+                });
+                if (userHasScrolled) {
+                    history.replaceState(null, '', '#section-' + id);
+                }
+            });
+        }, { rootMargin: '-30% 0px -65% 0px', threshold: 0 });
+
+        document.querySelectorAll('.fdsus-settings-section').forEach(function (s) {
+            spyObserver.observe(s);
+        });
+    }
+
+    // Smart sticky sidebar: short sidebars stick at top; tall ones scroll with the
+    // page clamped so neither edge leaves the viewport.
+    const fdsusStickySidebar = document.querySelector('.fdsus-settings-sidebar');
+    if (fdsusStickySidebar) {
+        const GAP = 16;
+        let lastScrollY = window.scrollY;
+        let currentTop;
+        let ticking     = false;
+
+        const adminBarH = () => {
+            const val = parseFloat(
+                getComputedStyle(document.documentElement)
+                    .getPropertyValue('--wp-admin--admin-bar--height')
+            );
+            return isNaN(val) ? 0 : val;
+        };
+
+        const updateSticky = () => {
+            const scrollY   = window.scrollY;
+            const delta     = scrollY - lastScrollY;
+            const sidebarH  = fdsusStickySidebar.offsetHeight;
+            const viewportH = window.innerHeight;
+            const barH      = adminBarH();
+            const topMin    = barH + GAP;
+            const topMax    = viewportH - sidebarH;
+
+            currentTop = sidebarH > viewportH - barH
+                ? Math.min(Math.max(currentTop - delta, topMax), topMin)
+                : topMin;
+
+            fdsusStickySidebar.style.top = currentTop + 'px';
+            lastScrollY = scrollY;
+            ticking     = false;
+        };
+
+        const requestUpdate = () => {
+            if (!ticking) { window.requestAnimationFrame(updateSticky); ticking = true; }
+        };
+
+        currentTop = adminBarH() + GAP;
+        fdsusStickySidebar.style.top = currentTop + 'px';
+
+        window.addEventListener('scroll', requestUpdate, { passive: true });
+        window.addEventListener('resize', requestUpdate, { passive: true });
+    }
+}());
+
+// URL cleanup (runs immediately, before DOMContentLoaded, outside modern settings IIFE)
+(function cleanupFdsusUrls() {
+    const url = new URL(window.location.href);
+    let needsCleanup = false;
+    if (url.searchParams.has('fdsus-settings-saved')) {
+        url.searchParams.delete('fdsus-settings-saved');
+        needsCleanup = true;
+    }
+    if (url.searchParams.has('fdsus-settings-reset')) {
+        url.searchParams.delete('fdsus-settings-reset');
+        needsCleanup = true;
+    }
+    if (url.searchParams.has('fdsus-reset')) {
+        url.searchParams.delete('fdsus-reset');
+        needsCleanup = true;
+    }
+    if (url.searchParams.has('_fdsus-nonce')) {
+        url.searchParams.delete('_fdsus-nonce');
+        needsCleanup = true;
+    }
+    if (needsCleanup) {
+        history.replaceState({}, '', url.toString());
+    }
+})();
+
+// Settings form: data-confirm handler
+document.addEventListener('DOMContentLoaded', function () {
+    const settingsForm = document.querySelector('.dls-sus-settings, .fdsus-settings-form');
+    if (settingsForm) {
+        settingsForm.querySelectorAll('[data-confirm]').forEach(function (el) {
+            el.addEventListener('click', function (e) {
+                if (!window.confirm(el.dataset.confirm)) {
+                    e.preventDefault();
+                }
+            });
+        });
+    }
 });

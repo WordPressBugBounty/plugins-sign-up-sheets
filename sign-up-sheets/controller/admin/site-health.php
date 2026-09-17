@@ -1,11 +1,14 @@
 <?php
+
 /**
  * Admin: Site Health
  */
 
 namespace FDSUS\Controller\Admin;
 
-if (!defined('ABSPATH')) exit; // Exit if accessed directly
+if (!defined('ABSPATH')) {
+    exit; // Exit if accessed directly
+}
 
 use Exception;
 use FDSUS\Id;
@@ -95,7 +98,6 @@ class SiteHealth
             Id::log('Site Health settings to skip exception... ' . $e->getMessage());
         }
 
-
         if (!empty($allOptions) && is_array($allOptions)) {
             // Add certain fields if they don't exist
             if (Id::isPro()) {
@@ -106,7 +108,8 @@ class SiteHealth
             }
 
             foreach ($allOptions as $key => $value) {
-                if (strpos($key, 'dls_sus_') !== 0
+                if (
+                    strpos($key, 'dls_sus_') !== 0
                     && strpos($key, 'dlssus_') !== 0
                     && strpos($key, 'fdsus_') !== 0
                 ) {
@@ -124,7 +127,7 @@ class SiteHealth
                     case 'dlssus_migrate_2.0_to_2.1':
                         $susOptions['multiline'][$cleanedKey] = $value;
                         break;
-                    // One-line
+                        // One-line
                     default:
                         $susOptions['oneline'][$cleanedKey] = $value;
                 }
@@ -132,7 +135,7 @@ class SiteHealth
             reset($allOptions);
         }
 
-        $dataOneline = [];
+        $dataOneline = array();
         foreach ($susOptions['oneline'] as $key => $value) {
             $dataOneline[$key] = array(
                 'label' => ucwords(str_replace('_', ' ', $key)),
@@ -141,7 +144,7 @@ class SiteHealth
         }
         ksort($dataOneline);
 
-        $dataMultiline = [];
+        $dataMultiline = array();
         foreach ($susOptions['multiline'] as $key => $value) {
             $dataMultiline[$key] = array(
                 'label' => ucwords(str_replace('_', ' ', $key)),

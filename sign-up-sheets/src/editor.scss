@@ -1,34 +1,116 @@
 // The following styles get applied inside the editor only.
 
 .wp-block-sign-up-sheets-sheet {
-    border: 1px dotted #f00;
-
     svg {
         fill: #47c9af;
     }
 
-    .fdsus-pro-field .components-base-control__label,
-    .fdsus-pro-field .components-toggle-control__label {
-        &::before {
-            content: "Pro Only";
-            background-color: #47c9af;
-            color: #fff;
-            float: right;
-            font-size: 1em;
-            font-weight: bold;
-            padding: .2em .6em;
-            border-radius: 1em;
-            margin-left: .6em;
-            line-height: 1em;
+    // Contextual hint shown when selected with no configuration
+    .fdsus-block-preview__notice {
+        margin: 0 0 12px;
+        font-size: 0.85em;
+    }
+
+    // Preview wrapper
+    .fdsus-block-preview {
+        border: 1px solid #e0e0e0;
+        border-radius: 4px;
+        padding: 16px;
+        background: #fff;
+    }
+
+    .fdsus-block-preview__title {
+        font-size: 1.2em;
+        font-weight: 600;
+        margin: 0 0 6px;
+        padding: 0;
+        color: #1e1e1e;
+        border: none;
+    }
+
+    .fdsus-block-preview__desc {
+        font-size: 0.9em;
+        color: #757575;
+        font-style: italic;
+        margin: 0 0 16px;
+    }
+
+    // Task table with real column headers, skeleton rows
+    .fdsus-block-preview__table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 0.9em;
+
+        thead tr {
+            border-bottom: 2px solid #e0e0e0;
+        }
+
+        th {
+            text-align: left;
+            padding: 6px 8px;
+            font-weight: 600;
+            color: #1e1e1e;
+            white-space: nowrap;
+
+            &:nth-child(2), &:nth-child(3) { width: 80px; }
+        }
+
+        tbody tr {
+            border-bottom: 1px solid #f0f0f0;
+
+            &:last-child { border-bottom: none; }
+        }
+
+        td {
+            padding: 9px 8px;
         }
     }
 
-    .fdsus-field-id {
-        border-top: 1px solid #ccc;
-        padding: 1em 0 0;
-    }
+    // Static grey placeholder bars for row data — no animation
+    .fdsus-skeleton__bar {
+        height: 14px;
+        border-radius: 3px;
+        background: #e0e0e0;
 
-    .components-base-control {
-        width: 100%;
+        // Sheet listing columns
+        &--title  { width: 70%; }
+        &--date   { width: 80%; }
+
+        // Single sheet task columns
+        &--task   { width: 75%; }
+
+        // Shared
+        &--spots  { width: 50%; }
+        &--action { width: 60%; }
     }
 }
+
+// Pro-only field labels in the Inspector sidebar — matches .dls-sus-pro badge style.
+// Only shown when Pro is not active (body.fdsus-is-pro is added by block.php when Pro is active).
+body:not(.fdsus-is-pro) {
+    .fdsus-pro-field {
+        background-color: #ebf9f6;
+        background: repeating-linear-gradient(90deg, #ebf9f6, #ebf9f6 10px, #e0f5f0 10px, #e0f5f0 12px);
+        padding: 6px 8px;
+        border-radius: 2px;
+        margin-bottom: 4px;
+    }
+
+    .fdsus-pro-field .components-base-control__label,
+    .fdsus-pro-field .components-toggle-control__label {
+        &::after {
+            content: "Pro";
+            background-color: #47c9af;
+            color: #fff;
+            display: inline-block;
+            vertical-align: middle;
+            font-size: .75em;
+            font-weight: bold;
+            line-height: 1.4;
+            padding: .2em .6em;
+            border-radius: 1em;
+            margin-left: .5em;
+        }
+    }
+}
+

@@ -1,15 +1,18 @@
 <?php
+
 /**
  * Roles Model
  */
 
 namespace FDSUS\Model;
 
-if (!defined('ABSPATH')) exit; // Exit if accessed directly
+if (!defined('ABSPATH')) {
+    exit; // Exit if accessed directly
+}
 
+use FDSUS\Model\Capabilities as CapabilitiesModel;
 use FDSUS\Model\Sheet as SheetModel;
 use FDSUS\Model\Signup as SignupModel;
-use FDSUS\Model\Capabilities as CapabilitiesModel;
 
 class Roles
 {
@@ -63,10 +66,8 @@ class Roles
         $this->rolesAndCaps['signup_sheet_manager'] = array_merge(array('read'), $allCaps);
         $this->rolesAndCaps['signup_sheet_viewer'] = array(
             'read',
-            $sheetCaps->get('edit_posts'),
-            $sheetCaps->get('delete_posts'),
-            $signupCaps->get('edit_posts'),
-            $signupCaps->get('create_posts'),
+            $sheetCaps->get('read_private_posts'),
+            $signupCaps->get('read_private_posts'),
         );
 
         /**
@@ -81,5 +82,4 @@ class Roles
 
         return $this->rolesAndCaps;
     }
-
 }

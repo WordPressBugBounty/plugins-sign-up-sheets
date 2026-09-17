@@ -1,11 +1,14 @@
 <?php
+
 /**
  * Sign-up Controller
  */
 
 namespace FDSUS\Controller;
 
-if (!defined('ABSPATH')) exit; // Exit if accessed directly
+if (!defined('ABSPATH')) {
+    exit; // Exit if accessed directly
+}
 
 use FDSUS\Model\Signup as SignupModel;
 

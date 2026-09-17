@@ -1,11 +1,14 @@
 <?php
+
 /**
  * Sign-up Sheets Data Migration from v2.0.X to 2.1.X
  */
 
 namespace FDSUS\Controller;
 
-if (!defined('ABSPATH')) exit; // Exit if accessed directly
+if (!defined('ABSPATH')) {
+    exit; // Exit if accessed directly
+}
 
 use FDSUS\Id;
 use FDSUS\Lib\Exception as Exception;
@@ -23,9 +26,13 @@ if (!FDSUS_DISABLE_MIGRATE_2_0_to_2_1) {
 }
 
 if (Id::isPro() && class_exists('FDSUSPRO\Controller\Pro\Migrate')) {
-    class MigrateParent extends \FDSUSPRO\Controller\Pro\Migrate {}
+    class MigrateParent extends \FDSUSPRO\Controller\Pro\Migrate
+    {
+    }
 } else {
-    class MigrateParent extends Base {}
+    class MigrateParent extends Base
+    {
+    }
 }
 
 class Migrate extends MigrateParent
@@ -78,12 +85,8 @@ class Migrate extends MigrateParent
 
         // Check migration status
         $status = $this->getStatus();
-        if ($status['state'] == 'complete' && (empty($_GET['retry']) || $_GET['retry'] != 'true')) {
-            $output = sprintf(
-                /* translators: %1$s is replaced with the URL to retry */
-                esc_html__('Migration has already been completed. <a href="%1$s" class="button">Run Migration Again</a>', 'sign-up-sheets'),
-                esc_url(add_query_arg('retry', 'true', $this->data->getCurrentUrl()))
-            );
+        if (!$force && $status['state'] === 'complete') {
+            $output = esc_html__('Migration has already been completed.', 'sign-up-sheets');
             wp_die($output);
         }
 
@@ -96,6 +99,9 @@ class Migrate extends MigrateParent
         // Set defer counting for performance
         wp_defer_term_counting(true);
         wp_defer_comment_counting(true);
+
+        // Initialize variables for migration steps
+        $categories = array();
 
         // Migrate
         if (
@@ -221,7 +227,9 @@ class Migrate extends MigrateParent
                 }
 
                 // Migrate tasks
-                if (is_wp_error($result = $this->_migrateTasks($sheet->id, $newSheetId))) return $result;
+                if (is_wp_error($result = $this->_migrateTasks($sheet->id, $newSheetId))) {
+                    return $result;
+                }
 
                 // Migrate categories
                 if (method_exists($this, 'migrateCategoriesForSheet')) {
@@ -255,7 +263,9 @@ class Migrate extends MigrateParent
         $limit = 20;
         $offset = 0;
         while ($oldTasks = $this->_getTasks($oldSheetId, $limit, $offset)) {
-            if (empty($oldTasks) || !is_array($oldTasks)) return true; // No tasks
+            if (empty($oldTasks) || !is_array($oldTasks)) {
+                return true;
+            } // No tasks
 
             $newAndOldIds = $this->getConvertedPostIds(TaskModel::POST_TYPE);
             $newIdsByOld = array();
@@ -284,7 +294,7 @@ class Migrate extends MigrateParent
                         'date' => $taskDate,
                         'is_header' => $isheader ? 1 : 0,
                         'id_v2_0' => $oldTask->id,
-                        'task_row_type' => $isheader ? 'header' : ''
+                        'task_row_type' => $isheader ? 'header' : '',
                     );
                     $customFields = array();
                     if (!empty($oldTask->fields) && is_array($oldTask->fields)) {
@@ -306,11 +316,12 @@ class Migrate extends MigrateParent
                 $oldTasks[$taskKey]->new_id = (int)$newTaskId;
 
                 // Migrate signups
-                if (is_wp_error($result = $this->_migrateSignups($oldTask->id, $newTaskId))) return $result;
+                if (is_wp_error($result = $this->_migrateSignups($oldTask->id, $newTaskId))) {
+                    return $result;
+                }
 
                 $this->updateStatus('tasks', 'running', 1);
                 unset($oldTask);
-                unset($newTask);
             }
             unset($oldTasks);
             $offset += $limit;
@@ -333,7 +344,9 @@ class Migrate extends MigrateParent
         $limit = 20;
         $offset = 0;
         while ($oldSignups = $this->_getSignups($oldTaskId, $limit, $offset)) {
-            if (empty($oldSignups) || !is_array($oldSignups)) return true; // No signups
+            if (empty($oldSignups) || !is_array($oldSignups)) {
+                return true;
+            } // No signups
 
             $newAndOldIds = $this->getConvertedPostIds(SignupModel::POST_TYPE);
             $newIdsByOld = array();
@@ -370,7 +383,9 @@ class Migrate extends MigrateParent
                         foreach ($oldSignup->fields as $k => $v) {
                             $customFields['signup_' . $k] = $v;
                         }
-                        if (!empty($oldSignup->reminded)) $customFields['signup_reminded'] = $oldSignup->reminded;
+                        if (!empty($oldSignup->reminded)) {
+                            $customFields['signup_reminded'] = $oldSignup->reminded;
+                        }
                         $fields = array_merge($baseFields, $customFields);
                         $signup = new SignupModel();
                         $newSignupId = $signup->add($fields, $newTaskId, true);
@@ -410,13 +425,20 @@ class Migrate extends MigrateParent
 
         $this->wpdb->query('SET SESSION SQL_BIG_SELECTS = 1');
 
+        $this->wpdb->query("SHOW TABLES LIKE '{$this->data->tables['sheet']['name']}'");
+        if ($this->wpdb->num_rows === 0) {
+            // Legacy sheets table doesn't exist (fresh install, never had v1.x data); nothing to migrate.
+            return array();
+        }
+
         $this->wpdb->query("SHOW TABLES LIKE '{$this->data->tables['sheet_field']['name']}'");
         $fieldSheetTableExists = ($this->wpdb->num_rows > 0) ? true : false;
 
         $sql = '';
 
         if ($fieldSheetTableExists) {
-            $sql = $this->wpdb->prepare("
+            $sql = $this->wpdb->prepare(
+                "
             SELECT
                 s.*
                 , IF(use_task_dates.`value` IS TRUE, TRUE, FALSE) AS use_task_dates
@@ -453,7 +475,8 @@ class Migrate extends MigrateParent
                 $limit
             );
         } else {
-            $sql = $this->wpdb->prepare("
+            $sql = $this->wpdb->prepare(
+                "
             SELECT
                 s.*
                 , FALSE AS use_task_dates
@@ -520,7 +543,9 @@ class Migrate extends MigrateParent
             $offset,
             $limit
         ));
-        foreach ($results as $key => $result) $results[$key]->fields = $this->_getFields('signup', $result->id);
+        foreach ($results as $key => $result) {
+            $results[$key]->fields = $this->_getFields('signup', $result->id);
+        }
 
         return $this->data->stripslashes_full($results);
     }
@@ -535,7 +560,9 @@ class Migrate extends MigrateParent
      */
     public function _getFields($entityType, $entityId)
     {
-        if ($entityType == 'sheet') return $this->_getSheetFields($entityId);
+        if ($entityType == 'sheet') {
+            return $this->_getSheetFields($entityId);
+        }
 
         if (!$this->tableExists('dls_sus_fields')) {
             return array();
@@ -544,10 +571,12 @@ class Migrate extends MigrateParent
         $taskOptions = get_option('dls_sus_custom_task_fields');
 
         // TODO: handle if sus_fields doesn't exist such as if they are coming from Free
-        $results = $this->wpdb->get_results($this->wpdb->prepare(
-            "SELECT * FROM {$this->wpdb->prefix}dls_sus_fields WHERE entity_type = %s AND entity_id = %d",
-            $entityType,
-            $entityId)
+        $results = $this->wpdb->get_results(
+            $this->wpdb->prepare(
+                "SELECT * FROM {$this->wpdb->prefix}dls_sus_fields WHERE entity_type = %s AND entity_id = %d",
+                $entityType,
+                $entityId
+            )
         );
         $fields = array();
         foreach ($results as $result) {
@@ -569,7 +598,7 @@ class Migrate extends MigrateParent
             if ($type == 'dropdown') {
                 $options = $this->data->optionsStringToArray($taskOptions[$key]['options']);
                 $fields[$result->slug] = array_search($result->value, $options);
-            } else if ($type == 'radio') {
+            } elseif ($type == 'radio') {
                 $options = $this->data->optionsStringToArray($taskOptions[$key]['options']);
                 $fields[$result->slug] = array_search($result->value, $options);
             } else {
@@ -741,10 +770,14 @@ class Migrate extends MigrateParent
     public function updateStatus($type, $status, $numCompleted = 0)
     {
         $option = $this->getStatus();
-        if (!is_array($option)) $option = array();
+        if (!is_array($option)) {
+            $option = array();
+        }
         $option['state'] = $status;
         $option['last_updated'] = current_time('timestamp', 1);
-        if ($type != 'all') $option [$type . '_completed'] += $numCompleted;
+        if ($type != 'all') {
+            $option [$type . '_completed'] += $numCompleted;
+        }
         return update_option($this->statusKey, $option);
     }
 
@@ -764,9 +797,13 @@ class Migrate extends MigrateParent
             'categories_completed' => 0,
         );
         $status = get_option($this->statusKey);
-        if (empty($status) || !is_array($status)) return $array;
+        if (empty($status) || !is_array($status)) {
+            return $array;
+        }
         foreach ($array as $key => $value) {
-            if (!isset($status[$key])) continue;
+            if (!isset($status[$key])) {
+                continue;
+            }
             $array[$key] = $status[$key];
         }
         return $array;
@@ -790,7 +827,7 @@ class Migrate extends MigrateParent
     public function isComplete()
     {
         $status = $this->getStatus();
-        return get_option($status['state']) == 'complete';
+        return $status['state'] === 'complete';
     }
 
     /**

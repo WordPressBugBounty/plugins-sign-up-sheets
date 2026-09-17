@@ -1,14 +1,17 @@
 <?php
+
 /**
  * Task Controller
  */
 
 namespace FDSUS\Controller;
 
-if (!defined('ABSPATH')) exit; // Exit if accessed directly
+if (!defined('ABSPATH')) {
+    exit; // Exit if accessed directly
+}
 
-use FDSUS\Model\Task as TaskModel;
 use FDSUS\Model\Sheet as SheetModel;
+use FDSUS\Model\Task as TaskModel;
 
 class Task extends PostTypeBase
 {
@@ -32,7 +35,7 @@ class Task extends PostTypeBase
             'supports'            => array(
                 'title',
                 'editor',
-                'author'
+                'author',
             ),
             'public'              => true,
             'show_ui'             => false,

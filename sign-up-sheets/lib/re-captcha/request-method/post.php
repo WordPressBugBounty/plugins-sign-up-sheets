@@ -1,4 +1,5 @@
 <?php
+
 /**
  * This is a PHP library that handles calling reCAPTCHA.
  *
@@ -34,7 +35,9 @@
 
 namespace FDSUS\Lib\ReCaptcha\RequestMethod;
 
-if (!defined('ABSPATH')) exit; // Exit if accessed directly
+if (!defined('ABSPATH')) {
+    exit; // Exit if accessed directly
+}
 
 use FDSUS\Lib\ReCaptcha\ReCaptcha;
 use FDSUS\Lib\ReCaptcha\RequestMethod;
@@ -85,6 +88,6 @@ class Post implements RequestMethod
             return $response;
         }
 
-        return '{"success": false, "error-codes": ["'.ReCaptcha::E_CONNECTION_FAILED.'"]}';
+        return '{"success": false, "error-codes": ["' . ReCaptcha::E_CONNECTION_FAILED . '"]}';
     }
 }

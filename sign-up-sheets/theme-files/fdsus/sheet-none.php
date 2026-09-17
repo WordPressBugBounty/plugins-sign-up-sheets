@@ -1,4 +1,5 @@
 <?php
+
 /**
  * Template for display when no signup sheet is found
  *
@@ -11,7 +12,9 @@
  * @version     1.0.0 (template file version)
  */
 
-if (!defined('ABSPATH')) exit; // Exit if accessed directly
+if (!defined('ABSPATH')) {
+    exit; // Exit if accessed directly
+}
 ?>
 
 <p><?php esc_attr_e('Sign-up sheet not found.', 'sign-up-sheets'); ?></p>

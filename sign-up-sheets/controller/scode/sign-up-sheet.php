@@ -1,19 +1,22 @@
 <?php
+
 /**
  * [sign_up_sheet] Shortcode Controller
  */
 
 namespace FDSUS\Controller\Scode;
 
-if (!defined('ABSPATH')) exit; // Exit if accessed directly
+if (!defined('ABSPATH')) {
+    exit; // Exit if accessed directly
+}
 
+use FDSUS\Controller\Base;
 use FDSUS\Id;
+use FDSUS\Lib\Dls\Notice;
 use FDSUS\Model\Settings;
 use FDSUS\Model\Sheet as SheetModel;
-use FDSUS\Model\Task as TaskModel;
 use FDSUS\Model\SheetCollection;
-use FDSUS\Controller\Base;
-use FDSUS\Lib\Dls\Notice;
+use FDSUS\Model\Task as TaskModel;
 
 class SignUpSheet extends Base
 {
@@ -29,7 +32,7 @@ class SignUpSheet extends Base
     /**
      * Enqueue plugin css and js files
      */
-    function addCssAndJsToSignUp()
+    public function addCssAndJsToSignUp()
     {
         wp_enqueue_script('jquery');
         wp_enqueue_style(Id::PREFIX . '-style');
@@ -37,6 +40,36 @@ class SignUpSheet extends Base
             wp_enqueue_script(Id::PREFIX . '-mailcheck');
         }
         wp_enqueue_script('dlssus-js');
+    }
+
+    /**
+     * Resolve `$_GET['task_id']` to only the task ids whose parent sheet is
+     * actually visible on the frontend, so an id smuggled alongside a
+     * legitimate one cannot ride past the sheet-level visibility guard above.
+     *
+     * @return int[]
+     */
+    protected function getAuthorizedTaskIds()
+    {
+        $taskIds = isset($_GET['task_id']) ? (array) $_GET['task_id'] : array();
+
+        $authorizedTaskIds = array();
+        foreach ($taskIds as $taskId) {
+            $taskId = (int) $taskId;
+            if ($taskId < 1) {
+                continue;
+            }
+
+            $task = new TaskModel($taskId);
+            $taskSheet = $task->getSheet();
+            if (empty($taskSheet) || !$taskSheet->isPubliclyAccessible()) {
+                continue;
+            }
+
+            $authorizedTaskIds[] = $taskId;
+        }
+
+        return $authorizedTaskIds;
     }
 
     /**
@@ -58,13 +91,6 @@ class SignUpSheet extends Base
          */
         $atts = apply_filters('fdsus_scode_sign_up_sheet_attributes', $atts);
 
-        /**
-         * @var int|bool   $id
-         * @var string     $list_title
-         * @deprecated int|string $category_id (as of v2.1 use category_slug instead)
-         * @var int|string $category_slug
-         * @var string     $list_title_is_category
-         */
         extract(
             shortcode_atts(
                 array(
@@ -73,11 +99,18 @@ class SignUpSheet extends Base
                     'category_id'            => false, // Pro only - deprecated as of v2.1
                     'category_slug'          => false, // Pro only - allows comma-separated string
                     'list_title_is_category' => false, // Pro only
-                ), $atts
+                ),
+                $atts
             )
         );
 
-        // Prevent shortcode from working if migration didn't finish
+        /**
+         * Variables extracted from shortcode attributes above:
+         * @var string|false $id
+         * @var string|false $category_slug
+         * @var string|false $category_id
+         * @deprecated 2.1.0 Use $category_slug instead
+         */        // Prevent shortcode from working if migration didn't finish
         $dbVersion = get_option('dls_sus_db_version');
         if (strpos($dbVersion, '1.0') === 0 || strpos($dbVersion, '2.0') === 0) {
             Notice::add('info', esc_html__('No sheet found, please contact the webmaster.', 'sign-up-sheets'), true);
@@ -113,8 +146,9 @@ class SignUpSheet extends Base
 
         // Display individual sheet
         if ($id !== false || $forceOneSheet !== false) {
-
-            if ($forceOneSheet && $this->shortcodeCount > 1) return null; // Do not process multiple short codes on one page
+            if ($forceOneSheet && $this->shortcodeCount > 1) {
+                return null;
+            } // Do not process multiple short codes on one page
 
             global $post;
             $originalPost = $post;
@@ -125,6 +159,8 @@ class SignUpSheet extends Base
             }
             $post = is_a($sheet, 'FDSUS\Model\Sheet') ? $sheet->getData() : $sheet;
             setup_postdata($post);
+
+            $args['authorized_task_ids'] = $this->getAuthorizedTaskIds();
 
             $this->locateTemplate('fdsus/sheet.php', true, false, $args);
 
@@ -175,5 +211,4 @@ class SignUpSheet extends Base
 
         return ob_get_clean();
     }
-
 }
