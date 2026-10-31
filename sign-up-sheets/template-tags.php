@@ -280,6 +280,8 @@ if (!function_exists('fdsus_back_to_sheet_url')) {
     /**
      * Get the URL to go back to the sheet from a task signup page
      *
+     * Cleaned with esc_url_raw(). Still escape it with esc_url() when printing it in HTML.
+     *
      * @param int $taskId
      *
      * @return string
@@ -287,7 +289,7 @@ if (!function_exists('fdsus_back_to_sheet_url')) {
      */
     function fdsus_back_to_sheet_url($taskId)
     {
-        $url = remove_query_arg(array('task_id', 'signup_id', 'redirect_to'));
+        $url = esc_url_raw(remove_query_arg(array('task_id', 'signup_id', 'redirect_to')));
 
         /**
          * Filter Back to Sheet URL
@@ -303,7 +305,9 @@ if (!function_exists('fdsus_current_url')) {
     /**
      * Current URL
      *
-     * @return string
+     * Cleaned with esc_url_raw(). Still escape it with esc_url() when printing it in HTML.
+     *
+     * @return string|null
      * @since 2.2
      */
     function fdsus_current_url()

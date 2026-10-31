@@ -26,6 +26,28 @@ class Captcha extends Base
     private const SIMPLE_CAPTCHA_HMAC_ALGO = 'sha256';
 
     /**
+     * Default token lifetime in seconds (12 hours).
+     *
+     * @const int
+     */
+    private const SIMPLE_CAPTCHA_DEFAULT_TTL = 43200;
+
+    /**
+     * Allowed clock skew in seconds for tokens issued "in the future".
+     *
+     * @const int
+     */
+    private const SIMPLE_CAPTCHA_CLOCK_SKEW = 300;
+
+    /**
+     * Option holding when timestamped tokens were first issued, used to
+     * bound the grace period for legacy tokens.
+     *
+     * @const string
+     */
+    private const SIMPLE_CAPTCHA_SINCE_OPTION = 'fdsus_simple_captcha_since';
+
+    /**
      * Random operands (and their signed token) for the simple captcha
      * challenge currently being rendered.
      *
@@ -71,6 +93,11 @@ class Captcha extends Base
     {
         $operandA = wp_rand(1, 9);
         $operandB = wp_rand(1, 9);
+
+        // Start the legacy token grace window at the first timestamped token,
+        // not at the first legacy submission.
+        self::getLegacyTokenCutoff();
+
         self::$simpleCaptchaChallenge = array(
             'operandA' => $operandA,
             'operandB' => $operandB,
@@ -90,17 +117,70 @@ class Captcha extends Base
     }
 
     /**
-     * Sign a pair of simple captcha operands into an opaque, tamper-proof
-     * token that round-trips through the form as a hidden field.
+     * Default lifetime of a simple captcha token in seconds. Generous so form
+     * pages served from full-page caches keep working.
      *
-     * @param int $operandA
-     * @param int $operandB
+     * @return int
+     */
+    private static function getSimpleCaptchaTokenTtl()
+    {
+        $default = self::SIMPLE_CAPTCHA_DEFAULT_TTL;
+
+        /**
+         * Filter the lifetime, in seconds, of a simple captcha token.
+         *
+         * Keep this longer than the longest page cache lifetime on the site,
+         * otherwise cached forms will start failing the captcha.
+         *
+         * @since 2.4.1
+         *
+         * @param int $ttl Seconds. Default 12 hours.
+         */
+        $ttl = (int)apply_filters('fdsus_simple_captcha_token_ttl', $default);
+
+        return $ttl > 0 ? $ttl : $default;
+    }
+
+    /**
+     * Timestamp after which tokens in the pre-timestamp format stop being
+     * accepted. Those tokens carry no issued-at time, so they are honored only
+     * for one TTL after the first time this code ran (the upgrade), which is
+     * long enough for pages cached before the upgrade to expire or be purged.
+     *
+     * @return int
+     */
+    private static function getLegacyTokenCutoff()
+    {
+        $since = (int)get_option(self::SIMPLE_CAPTCHA_SINCE_OPTION, 0);
+        if ($since <= 0) {
+            $since = time();
+            add_option(self::SIMPLE_CAPTCHA_SINCE_OPTION, $since, '', false);
+        }
+
+        return $since + self::getSimpleCaptchaTokenTtl();
+    }
+
+    /**
+     * Sign a pair of simple captcha operands and an issued-at timestamp into
+     * an opaque, tamper-proof token that round-trips through the form as a
+     * hidden field.
+     *
+     * The operands are intentionally visible on the rendered form. This
+     * captcha is an anti-spam speed bump, not a bot-proof control: the token
+     * is not single-use (that would need server state and would break
+     * full-page-cached forms) and a determined bot can read the question.
+     * reCAPTCHA is the real control.
+     *
+     * @param int      $operandA
+     * @param int      $operandB
+     * @param int|null $issuedAt Unix timestamp, defaults to now.
      *
      * @return string
      */
-    private static function signSimpleCaptchaOperands($operandA, $operandB)
+    private static function signSimpleCaptchaOperands($operandA, $operandB, $issuedAt = null)
     {
-        $payload = $operandA . '|' . $operandB;
+        $issuedAt = $issuedAt ?? time();
+        $payload = $operandA . '|' . $operandB . '|' . $issuedAt;
         $signature = hash_hmac(self::SIMPLE_CAPTCHA_HMAC_ALGO, $payload, wp_salt('nonce'));
 
         return base64_encode($payload . '|' . $signature);
@@ -108,12 +188,13 @@ class Captcha extends Base
 
     /**
      * Recover the expected answer from a signed simple captcha token,
-     * rejecting anything whose operands don't match its signature.
+     * rejecting anything whose payload doesn't match its signature or that
+     * is older than the token TTL.
      *
      * @param string $token
      *
      * @return string|false The expected answer as a string, or false if the
-     *                       token is missing, malformed, or tampered with.
+     *                       token is missing, malformed, tampered with, or expired.
      */
     private static function verifySimpleCaptchaToken($token)
     {
@@ -122,23 +203,31 @@ class Captcha extends Base
             return false;
         }
 
-        $parts = explode('|', $decoded, 3);
-        if (count($parts) !== 3 || $parts[0] === '' || $parts[1] === '') {
+        $parts = explode('|', $decoded);
+        $now = time();
+
+        if (count($parts) === 4) {
+            [$operandA, $operandB, $issuedAt, $signature] = $parts;
+            if (!ctype_digit($operandA) || !ctype_digit($operandB) || !ctype_digit($issuedAt)) {
+                return false;
+            }
+            $payload = $operandA . '|' . $operandB . '|' . $issuedAt;
+            $expired = (int)$issuedAt + self::getSimpleCaptchaTokenTtl() < $now
+                || (int)$issuedAt > $now + self::SIMPLE_CAPTCHA_CLOCK_SKEW;
+        } elseif (count($parts) === 3) {
+            // Legacy format issued before the timestamp was added.
+            [$operandA, $operandB, $signature] = $parts;
+            if (!ctype_digit($operandA) || !ctype_digit($operandB)) {
+                return false;
+            }
+            $payload = $operandA . '|' . $operandB;
+            $expired = self::getLegacyTokenCutoff() < $now;
+        } else {
             return false;
         }
 
-        [$operandA, $operandB, $signature] = $parts;
-        if (!ctype_digit($operandA) || !ctype_digit($operandB)) {
-            return false;
-        }
-
-        $expectedSignature = hash_hmac(
-            self::SIMPLE_CAPTCHA_HMAC_ALGO,
-            $operandA . '|' . $operandB,
-            wp_salt('nonce')
-        );
-
-        if (!hash_equals($expectedSignature, $signature)) {
+        $expectedSignature = hash_hmac(self::SIMPLE_CAPTCHA_HMAC_ALGO, $payload, wp_salt('nonce'));
+        if (!hash_equals($expectedSignature, $signature) || $expired) {
             return false;
         }
 

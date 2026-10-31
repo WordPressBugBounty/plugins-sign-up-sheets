@@ -29,6 +29,11 @@ if (!function_exists('\FDSUS\fdsusAutoloader')) :
         $classesDir = '';
         $classFile = '';
 
+        // Only namespace separators and identifier characters may reach the file path
+        if (!preg_match('/^[A-Za-z0-9_\\\\]+$/D', $className)) {
+            return;
+        }
+
         if (0 === strpos($className, __NAMESPACE__ . '\\') && !in_array($className, array(__NAMESPACE__ . '\Main'))) {
             $classesDir = realpath(plugin_dir_path(__FILE__)) . DIRECTORY_SEPARATOR;
             $classFile = str_replace(__NAMESPACE__ . '/', '', str_replace('\\', '/', $className)) . '.php';

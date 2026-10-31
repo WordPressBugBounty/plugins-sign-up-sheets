@@ -225,17 +225,20 @@ class Base
     /**
      * Get current URL
      *
+     * Returns the request URI cleaned with esc_url_raw(). Still escape it with
+     * esc_url() when printing it in HTML.
+     *
      * @param bool $htmlspecialchars escape html chars using htmlspecialchars()
      *
-     * @return string url
+     * @return string|null url
      */
     public function getCurrentUrl($htmlspecialchars = false)
     {
-        if (!isset($_SERVER['REQUEST_URI'])) {
+        if (!isset($_SERVER['REQUEST_URI']) || !is_string($_SERVER['REQUEST_URI'])) {
             return null;
         }
 
-        $url = $_SERVER["REQUEST_URI"];
+        $url = esc_url_raw(wp_unslash($_SERVER['REQUEST_URI']));
 
         return ($htmlspecialchars) ? htmlspecialchars($url, ENT_QUOTES) : $url;
     }

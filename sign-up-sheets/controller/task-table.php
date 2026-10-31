@@ -111,7 +111,7 @@ class TaskTable extends Base
             $out .= sprintf(
                 '<th scope="col" class="%s %s">%s</th>',
                 Id::PREFIX . '-tasktable-col-' . esc_attr($headerCell['slug']),
-                $headerCell['class'] ? $headerCell['class'] : '',
+                esc_attr((string)$headerCell['class']),
                 $headerCell['value']
             );
         }
@@ -130,7 +130,7 @@ class TaskTable extends Base
         foreach ($this->table->rows as $row) {
             $out .= sprintf(
                 '<tr class="%s" %s>',
-                $row->class ? $row->class : '',
+                esc_attr((string)$row->class),
                 $this->config['emailSimplified'] ? 'valign="top" align="left"' : ''
             );
             foreach ($row->cells as $cell) {
@@ -142,7 +142,7 @@ class TaskTable extends Base
                     '<%s class="%s %s"%s%s%s>%s</%s>',
                     $cell['element'] === 'th' ? 'th' : 'td',
                     Id::PREFIX . '-tasktable-col-' . esc_attr($cell['slug']),
-                    $cell['class'] ? $cell['class'] : '',
+                    esc_attr((string)$cell['class']),
                     $cell['colspan'] > 1 ? ' colspan="' . ((int)$cell['colspan']) . '"' : '',
                     $cell['rowspan'] > 1 ? ' rowspan="' . ((int)$cell['rowspan']) . '"' : '',
                     $scope,
@@ -447,7 +447,7 @@ class TaskTable extends Base
                             );
                             $userDisplay = '(not logged in)';
                             if ($user = get_userdata($signup->dlssus_user_id)) {
-                                $userDisplay = '<a href="' . esc_url(get_edit_profile_url($user->ID)) . '">' . $user->user_login . '</a>';
+                                $userDisplay = '<a href="' . esc_url(get_edit_profile_url($user->ID)) . '">' . esc_html($user->user_login) . '</a>';
                             }
 
                             $cellValue = '';
@@ -613,6 +613,7 @@ class TaskTable extends Base
                      * @since 2.2
                      */
                     $signupLink = apply_filters('fdsus_signup_link', $signupLink, $this->sheet, $task, $i);
+                    $signupLink = wp_kses_post($signupLink);
 
                     // Spot Number and Name
                     $cellValue = '<span class="dls-sus-spot-num">#' . $i . ':</span>' . ' ' . $signupLink;
@@ -702,7 +703,7 @@ class TaskTable extends Base
             do_action('fdsus_tasktable_after_table', $this->sheet, $this->config);
 
             if (is_admin()) {
-                wp_nonce_field('clear-multiple-signups', 'manage_signup_nonce');
+                wp_nonce_field('clear-multiple-signups_' . (int)$this->sheet->ID, 'manage_signup_nonce');
             }
             echo $clearSelectedBtn;
             ?>

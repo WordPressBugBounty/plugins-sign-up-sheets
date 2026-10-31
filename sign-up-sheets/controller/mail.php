@@ -10,6 +10,7 @@ if (!defined('ABSPATH')) {
     exit; // Exit if accessed directly
 }
 
+use FDSUS\Id;
 use FDSUS\Model\Settings;
 use FDSUS\Model\Sheet as SheetModel;
 use FDSUS\Model\Signup as SignupModel;
@@ -188,9 +189,9 @@ class Mail
 
         // Build initial signup details
         $signupDetails = (!empty($signupDate) ? esc_html__('Date', 'sign-up-sheets') . ': ' . date(get_option('date_format'), strtotime($signupDate)) . PHP_EOL : null)
-            . esc_html__('Event', 'sign-up-sheets') . ': ' . wp_kses_post($sheet->post_title) . PHP_EOL
+            . esc_html__('Event', 'sign-up-sheets') . ': ' . Id::toPlainText($sheet->post_title) . PHP_EOL
             . esc_html(Settings::$text['task_title_label']['value'])
-            . ': ' . wp_kses_post($task->post_title);
+            . ': ' . Id::toPlainText($task->post_title);
 
         /**
          * Filter signup_details in the mail dynamic content
@@ -204,20 +205,20 @@ class Mail
         $signupDetails = apply_filters('fdsus_mail_dynamic_content_signup_details', $signupDetails, $args);
 
         // Replace
-        $message = str_replace('{signup_details}', wp_kses_post($signupDetails), $message);
+        $message = str_replace('{signup_details}', wp_strip_all_tags($signupDetails), $message);
         $message = str_replace('{from_email}', sanitize_email($args['from']), $message);
-        $message = str_replace('{site_name}', wp_kses_post($this->plain_blogname), $message);
-        $message = str_replace('{signup_firstname}', esc_html($signup->dlssus_firstname), $message);
-        $message = str_replace('{signup_lastname}', esc_html($signup->dlssus_lastname), $message);
+        $message = str_replace('{site_name}', Id::toPlainText($this->plain_blogname), $message);
+        $message = str_replace('{signup_firstname}', Id::toPlainText($signup->dlssus_firstname), $message);
+        $message = str_replace('{signup_lastname}', Id::toPlainText($signup->dlssus_lastname), $message);
         $message = str_replace('{signup_email}', sanitize_email($signup->dlssus_email), $message);
         if (strpos($message, '{site_url}') !== false) {
             $message = str_replace('{site_url}', get_bloginfo('url'), $message);
         }
         if (strpos($message, '{sheet_url}') !== false) {
-            $message = str_replace('{sheet_url}', esc_html(get_post_permalink($sheet->ID)), $message);
+            $message = str_replace('{sheet_url}', esc_url_raw(get_post_permalink($sheet->ID)), $message);
         }
         if (strpos($message, '{sheet_title}') !== false) {
-            $message = str_replace('{sheet_title}', esc_html($sheet->post_title), $message);
+            $message = str_replace('{sheet_title}', Id::toPlainText($sheet->post_title), $message);
         }
 
         /**

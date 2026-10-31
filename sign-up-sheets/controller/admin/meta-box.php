@@ -278,10 +278,10 @@ class MetaBox
                     '<a href="%s" class="button button-secondary %s" id="%s"%s%s>%s</a>',
                     esc_url($o['options']['href']),
                     (!empty($o['options']['class'])) ? esc_attr($o['options']['class']) : null,
-                    $o['name'],
+                    esc_attr($o['name']),
                     (!empty($o['options']['target'])) ? ' target="' . esc_attr($o['options']['target']) . '"' : null,
                     (!empty($o['options']['onclick'])) ? ' onclick="' . esc_attr($o['options']['onclick']) . '"' : null,
-                    $o['label']
+                    wp_kses_post((string)$o['label'])
                 );
                 break;
             case 'repeater':

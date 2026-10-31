@@ -125,8 +125,9 @@
         }
 
         function dlssusCheckMigrateStatus() {
-            let data = {
-                action: 'dlssus_migrate_status'
+            const data = {
+                action: 'dlssus_migrate_status',
+                '_fdsus-migrate-nonce': (typeof fdsusAdminMigrate !== 'undefined') ? fdsusAdminMigrate.nonce : ''
             };
             $.post(ajaxurl, data, function (response) {
                 $('.dlssus-migrate-status').html(response.output);
@@ -148,10 +149,6 @@
             new_element.attr('id', new_element.attr('class').split(' ')[0] + '-' + row_key); // Row ID
 
             new_element.find('.dlsmb-field .dlsmb-field-element').each(function () {
-                dlssus_update_element_id_and_label($(this));
-            });
-
-            new_element.find('.dlsmb-field .dlsmb-input-image').each(function () {
                 dlssus_update_element_id_and_label($(this));
             });
 
@@ -253,7 +250,7 @@
             var header_row_template = '<tr class="dlsmb-repeater-dlssus_tasks-row dls-sus-task-header-row" id="dlsmb-repeater-dlssus_tasks-row-' + row_key + '"><td class="dlsmb-sort"></td><td colspan="99">' +
                 '<input name="dlssus_tasks[' + row_key + '][title]" value="" type="text">' +
                 '<input name="dlssus_tasks[' + row_key + '][task_row_type]" value="header" type="hidden">' +
-                '<input name="dlssus_tasks[' + row_key + '][id]" value="0" type="hidden">' +
+                '<input name="dlssus_tasks[' + row_key + '][id]" value="" type="hidden">' +
                 '<a href="#" class="dlsmb-icon dlsmb-js-remove" title="Delete Row"><i class="dashicons dashicons-trash"></i></a>' +
                 '</td></tr>';
 

@@ -59,9 +59,13 @@ class TaskTable
     /**
      * Add row cell
      *
+     * $value is rendered as-is because cells legitimately contain form controls and links
+     * that wp_kses_post() would strip. Callers must escape any dynamic data before passing it.
+     * The class is escaped at render time.
+     *
      * @param int|string $rowKey  if 'auto', use getLastRowKey
      * @param string     $slug
-     * @param string     $value
+     * @param string     $value   Pre-escaped HTML
      * @param string     $class
      * @param int        $colspan
      * @param int        $rowspan
@@ -108,8 +112,10 @@ class TaskTable
     /**
      * Add header cell
      *
+     * $value is rendered as-is (see addRowCell()), so callers must escape dynamic data.
+     *
      * @param string     $slug
-     * @param string     $value
+     * @param string     $value Pre-escaped HTML
      * @param string     $class
      */
     public function addHeaderCell($slug, $value, $class = '')

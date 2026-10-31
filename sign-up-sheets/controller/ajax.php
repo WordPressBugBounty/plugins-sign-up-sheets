@@ -32,7 +32,7 @@ class Ajax
      */
     public function getMigrateStatus()
     {
-        check_ajax_referer('fdsus-migrate-rerun', '_fdsus-migrate-nonce');
+        check_ajax_referer('fdsus-migrate-status', '_fdsus-migrate-nonce');
         if (!current_user_can('manage_options')) {
             wp_die(-1);
         }
@@ -46,10 +46,12 @@ class Ajax
         // Set progress bar
         global $_wp_admin_css_colors;
         $admin_color = get_user_option('admin_color');
-        $colors = $_wp_admin_css_colors[$admin_color]->colors;
+        $colors = isset($_wp_admin_css_colors[$admin_color]) ? $_wp_admin_css_colors[$admin_color]->colors : array();
+        // Custom schemes may register fewer than four colors
+        $barColor = esc_attr(isset($colors[3]) ? $colors[3] : '#72aee6');
         $progressBar = '
-            <div style="border: 1px solid ' . $colors[3] . '; margin-top: .6em;">
-                <div style="background: ' . $colors[3] . '; width: %1$s; text-align: center;">
+            <div style="border: 1px solid ' . $barColor . '; margin-top: .6em;">
+                <div style="background: ' . $barColor . '; width: %1$s; text-align: center;">
                     <span style="line-height: 2em;">%1$s</span>
                 </div>
             </div>

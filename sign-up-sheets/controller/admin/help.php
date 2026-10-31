@@ -232,15 +232,30 @@ class Help
             );
         }
 
+        // Single valid address only, so the form cannot send to a list of recipients
+        $recipient = isset($_POST['recipient']) && is_string($_POST['recipient'])
+            ? trim(wp_unslash($_POST['recipient']))
+            : '';
+        if (!is_email($recipient)) {
+            return new WP_Error(
+                Id::PREFIX . 'invalid_recipient',
+                __('Please enter a valid recipient email address.', 'sign-up-sheets')
+            );
+        }
+        $recipient = sanitize_email($recipient);
+        $message = isset($_POST['message']) && is_string($_POST['message'])
+            ? sanitize_textarea_field(wp_unslash($_POST['message']))
+            : '';
+
         add_filter('wp_mail_from', array($this, 'getEmailTestFrom'));
         add_filter('wp_mail_from_name', array($this, 'getEmailTestFromName'));
         $mail_result = wp_mail(
-            $_POST['recipient'],
+            $recipient,
             'Test Email',
-            $_POST['message'] . "\n\n---\nThis is a test message sent from the Sign-up Sheets Help section."
+            $message . "\n\n---\nThis is a test message sent from the Sign-up Sheets Help section."
         );
-        add_filter('wp_mail_from', array($this, 'getEmailTestFrom'));
-        add_filter('wp_mail_from_name', array($this, 'getEmailTestFromName'));
+        remove_filter('wp_mail_from', array($this, 'getEmailTestFrom'));
+        remove_filter('wp_mail_from_name', array($this, 'getEmailTestFromName'));
 
         if (!$mail_result) {
             global $ts_mail_errors;

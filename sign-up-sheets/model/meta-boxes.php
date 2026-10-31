@@ -68,6 +68,9 @@ class MetaBoxes extends Base
                                 'label' => esc_html__('What', 'sign-up-sheets'),
                                 'key'   => 'title',
                                 'type'  => 'text',
+                                // Title renders through wp_kses_post(). Other cells, including Pro custom
+                                // task fields, use their type's default sanitizer.
+                                'sanitize' => 'kses',
                                 'order' => 10,
                             ),
                             array(
@@ -229,6 +232,7 @@ class MetaBoxes extends Base
                         'label'      => esc_html__('Confirmation Email Message', 'sign-up-sheets'),
                         'key'        => Id::PREFIX . '_sheet_email_conf_message',
                         'type'       => 'textarea',
+                        'sanitize'   => 'plaintext',
                         'append'     => ' <br><em>' . esc_html__('Global setting in Settings > Sign-up Sheets', 'sign-up-sheets') . '</em>',
                         'order'      => 130,
                         'wrap_class' => 'dlsmb-field-col-6',
@@ -238,6 +242,7 @@ class MetaBoxes extends Base
                         'label'      => esc_html__('Reminder Email Message', 'sign-up-sheets'),
                         'key'        => Id::PREFIX . '_sheet_email_message',
                         'type'       => 'textarea',
+                        'sanitize'   => 'plaintext',
                         'append'     => ' <br><em>' . esc_html__('Global setting in Settings > Sign-up Sheets', 'sign-up-sheets') . '</em>',
                         'order'      => 140,
                         'wrap_class' => 'dlsmb-field-col-6',

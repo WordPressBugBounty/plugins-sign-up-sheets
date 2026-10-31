@@ -105,6 +105,8 @@ class SiteHealth
                     ? 'true' : 'false';
                 $allOptions['fdsus_enable_removal_confirmation_email'] = Settings::isRemovalConfirmationEmailEnabled()
                     ? 'true' : 'false';
+                // Read directly in case the option is not autoloaded
+                $allOptions[Id::PREFIX . '_license_key'] = get_option(Id::PREFIX . '_license_key', '');
             }
 
             foreach ($allOptions as $key => $value) {
@@ -127,7 +129,11 @@ class SiteHealth
                     case 'dlssus_migrate_2.0_to_2.1':
                         $susOptions['multiline'][$cleanedKey] = $value;
                         break;
-                        // One-line
+                    // Credential, masked so the raw value is never exported
+                    case Id::PREFIX . '_license_key':
+                        $susOptions['oneline'][$cleanedKey] = $this->maskLicenseKey($value);
+                        break;
+                    // One-line
                     default:
                         $susOptions['oneline'][$cleanedKey] = $value;
                 }
@@ -154,6 +160,31 @@ class SiteHealth
         ksort($dataMultiline);
 
         return array_merge($dataPrimary, $dataOneline, $dataMultiline);
+    }
+
+    /**
+     * Mask a license key so only its last 4 characters are exposed
+     *
+     * @param mixed $key
+     *
+     * @return string
+     */
+    protected function maskLicenseKey($key)
+    {
+        $key = is_scalar($key) ? trim((string)$key) : '';
+        if ($key === '') {
+            return __('(not set)', 'sign-up-sheets');
+        }
+        // Only reveal a suffix for the expected 32-character hex format
+        if (strlen($key) !== 32 || !ctype_xdigit($key)) {
+            return __('(configured)', 'sign-up-sheets');
+        }
+
+        return sprintf(
+            /* translators: %s: last 4 characters of the license key */
+            __('(configured, ending in %s)', 'sign-up-sheets'),
+            substr($key, -4)
+        );
     }
 
     /**

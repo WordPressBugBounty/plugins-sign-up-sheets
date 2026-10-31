@@ -36,7 +36,7 @@ class Signup extends PostTypeBase
                 'editor',
                 'author',
             ),
-            'public'              => true,
+            'public'              => false,
             'show_ui'             => false,
             'show_in_menu'        => false,
             'show_in_nav_menus'   => false,

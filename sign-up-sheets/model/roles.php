@@ -38,6 +38,13 @@ class Roles
     /**
      * Get array of roles and their associated SUS capabilities
      *
+     * The capability model is intentionally all-or-nothing. Administrators, the Sign-up Sheet
+     * Manager role and any role chosen in the dls_sus_roles setting receive every sheet and
+     * sign-up primitive capability, including edit_others_* and read_private_*. The Sign-up
+     * Sheet Viewer role only gets read and read_private_*. Handlers still check object-level
+     * capabilities (edit_post, delete_post, read_post) as defense in depth for custom roles
+     * built outside this method, such as through the fdsus_roles_and_caps filter.
+     *
      * @return array
      */
     public function getRolesAndCaps()

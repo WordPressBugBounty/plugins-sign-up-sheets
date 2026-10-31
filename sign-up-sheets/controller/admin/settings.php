@@ -144,6 +144,10 @@ class Settings extends PageBase
                 wp_die(esc_html__('Invalid request.', 'sign-up-sheets'));
             }
 
+            if (!current_user_can('manage_options')) {
+                wp_die(esc_html__('You do not have sufficient permissions to access this page.', 'sign-up-sheets'));
+            }
+
             if (FDSUS_DISABLE_MIGRATE_2_0_to_2_1) {
                 Notice::add(
                     'warning',

@@ -2,7 +2,7 @@
 Contributors: fetchdesigns
 Tags: sign up, volunteer, non-profit, signup, sign-up
 Tested up to: 7.1
-Stable tag: 2.4.0
+Stable tag: 2.4.1
 License: GPLv2 or later
 
 Create online sign-up sheets for volunteers, events, and group scheduling.
@@ -103,6 +103,39 @@ You can report security bugs through the Patchstack Vulnerability Disclosure Pro
 
 
 == Changelog ==
+
+= 2.4.1 | 2026-10-31 =
+* Fixed saving a sheet after adding a header row failing with a "You are not authorized to modify this task." notice.
+* Fixed sheet save notices sometimes being shown to a different logged-in user instead of the user who saved the sheet. [Security]
+* Fixed XSS issue in the "Sign up" link on public sheet pages. [Security]
+* Hardened redirect URL validation. [Security]
+* Hardened access controls to better protect sign-up data. [Security]
+* Hardened task titles to remove disallowed markup when saved. [Security]
+* Hardened output escaping on public sheet pages and in the admin. [Security]
+* Removed the unused deprecated Data::get_tasks() and Data::get_signups() methods. Use the Sheet and Task models instead.
+* Removed the unused email alert option from internal logging so log entries no longer collect the visitor IP address or browser user agent. [Security]
+* Hardened access controls when copying sheets. [Security]
+* Hardened access controls on the Manage Sign-ups page. [Security]
+* Hardened access controls when adding sign-ups from the admin. [Security]
+* Hardened access controls on the data migration re-run action. [Security]
+* Fixed the data migration progress indicator on the Settings page, which never updated because its status check was always rejected.
+* Hardened password-protected sheet handling in the [sign_up_sheet] shortcode. [Security]
+* Updated copied sheets to be created as drafts and to skip the original's legacy v2.0 ID and editing meta, so a copy can no longer take over a legacy sheet shortcode.
+* Fixed the Help page test email leaving its custom sender address applied to other emails sent later in the same request.
+* Hardened access controls when updating or deleting sign-ups. [Security]
+* Hardened sign-up form input validation. [Security]
+* Updated the `Id::getClientIP()` helper to use the connecting address by default. Sites behind a reverse proxy can add trusted forwarding headers with the new `fdsus_client_ip_trusted_headers` filter. [Security]
+* Hardened the class autoloader. [Security]
+* Hardened the sign-up CSV export. [Security]
+* Updated the sign-up CSV export to convert non-text values returned by export filters to text.
+* Hardened the fdsus_current_url() and fdsus_back_to_sheet_url() template tags. Templates should still escape their output with esc_url(). [Security]
+* Fixed an unrecognized sheet date being saved as January 1, 1970 and an unrecognized task date causing a PHP error. Both are now saved empty.
+* Hardened the email typo suggestion on the sign-up form. [Security]
+* Hardened the Help page test email form. [Security]
+* Hardened the simple captcha. [Security]
+* Added the `fdsus_simple_captcha_token_ttl` filter to set how long a simple captcha form stays valid (default 12 hours). Forms cached before the update keep working for 12 hours after it.
+* Hardened sanitization of values saved from the sheet editor. [Security]
+* Hardened the Site Health debug information export to better protect sensitive data. [Security]
 
 = 2.4.0 | 2026-09-16 =
 * Added preview to the Gutenberg block with settings moved to the editor sidebar.

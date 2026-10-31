@@ -157,6 +157,12 @@ class SignUpSheet extends Base
                 $this->locateTemplate('fdsus/sheet-none.php', true, false);
                 return ob_get_clean();
             }
+
+            // Gate password-protected sheets here instead of relying on later template and content filters
+            if (is_a($sheet, 'FDSUS\Model\Sheet') && post_password_required($sheet->getData())) {
+                echo get_the_password_form($sheet->getData());
+                return ob_get_clean();
+            }
             $post = is_a($sheet, 'FDSUS\Model\Sheet') ? $sheet->getData() : $sheet;
             setup_postdata($post);
 

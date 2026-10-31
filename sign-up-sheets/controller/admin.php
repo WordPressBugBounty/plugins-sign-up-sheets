@@ -46,7 +46,6 @@ class Admin
             add_action('admin_footer', array(&$this, 'footer'));
         }
         add_action('admin_init', array(&$this, 'maybeProcessSheetCopy'), 11);
-        add_action('wp_print_scripts', array(&$this, 'dequeueUnused'), 100);
         add_action('admin_enqueue_scripts', array(&$this, 'add_scripts'), 999);
         add_action('admin_notices', array(&$this, 'admin_notices'), 99999);
         add_action('deleted_post', array(&$this, 'cleanupSheetDeletion'), 10, 2);
@@ -187,20 +186,26 @@ class Admin
             return;
         }
 
-        if (empty($_GET['sheet_id'])) {
+        $sheetId = isset($_GET['sheet_id']) ? absint($_GET['sheet_id']) : 0;
+        if (empty($sheetId)) {
             wp_die(esc_html__('No sheet ID found.', 'sign-up-sheets'));
         }
 
-        if (!wp_verify_nonce($_GET['_fdsus-nonce'], 'fdsus-copysheet-' . $_GET['sheet_id'])) {
+        $nonce = isset($_GET['_fdsus-nonce']) ? sanitize_text_field(wp_unslash($_GET['_fdsus-nonce'])) : '';
+        if (!wp_verify_nonce($nonce, 'fdsus-copysheet-' . $sheetId)) {
             wp_die(esc_html__('Copy action failed.  Please try again.', 'sign-up-sheets'));
         }
 
+        // Creating the copy needs create_posts; reading the source needs edit rights on that specific sheet
         $sheetCaps = new Capabilities(SheetModel::POST_TYPE);
-        if (!current_user_can($sheetCaps->get('create_posts'))) {
+        if (
+            !current_user_can($sheetCaps->get('create_posts'))
+            || get_post_type($sheetId) !== SheetModel::POST_TYPE
+            || !current_user_can('edit_post', $sheetId)
+        ) {
             wp_die(esc_html__('You do not have sufficient permissions to access this page.', 'sign-up-sheets'));
         }
 
-        $sheetId = (int)$_GET['sheet_id'];
         $sheet = new SheetModel($sheetId);
         $newSheetId = $sheet->copy();
         if (!is_wp_error($newSheetId)) {
@@ -271,6 +276,11 @@ class Admin
                 true
             );
             wp_set_script_translations(Id::PREFIX . '-admin', 'sign-up-sheets');
+            if (current_user_can('manage_options')) {
+                wp_localize_script(Id::PREFIX . '-admin', 'fdsusAdminMigrate', array(
+                    'nonce' => wp_create_nonce('fdsus-migrate-status'),
+                ));
+            }
 
             wp_enqueue_script('post');
 
@@ -282,15 +292,6 @@ class Admin
                 true
             );
         }
-    }
-
-    /**
-     * Dequeue Unused items
-     */
-    public function dequeueUnused()
-    {
-        // Remove timepicker since it's unused in SUS (to prevent conflicts)
-        wp_dequeue_script('dlsmb-timepicker');
     }
 
     /**
@@ -500,11 +501,14 @@ class Admin
     }
 
     /**
-     * Display admin notices
+     * Display admin notices queued by Sheet::addAdminNotice()
+     *
+     * Messages are stored as plain text and escaped here.
      */
     public function admin_notices()
     {
-        $notices = get_transient(Id::PREFIX . '_admin_notices');
+        $transientKey = self::getAdminNoticesTransientKey();
+        $notices = get_transient($transientKey);
         if (empty($notices)) {
             return;
         }
@@ -512,11 +516,22 @@ class Admin
             foreach ($messages as $message) {
                 ?>
                 <div class="<?php echo esc_attr($type); ?>">
-                    <p><?php echo $message; ?></p>
+                    <p><?php echo esc_html($message); ?></p>
                 </div>
                 <?php
             }
         }
-        delete_transient(Id::PREFIX . '_admin_notices');
+        delete_transient($transientKey);
+    }
+
+    /**
+     * Get the admin notices transient key, scoped to the current user so
+     * notices are only shown to (and consumed by) the user who queued them
+     *
+     * @return string
+     */
+    public static function getAdminNoticesTransientKey()
+    {
+        return Id::PREFIX . '_admin_notices_' . get_current_user_id();
     }
 }

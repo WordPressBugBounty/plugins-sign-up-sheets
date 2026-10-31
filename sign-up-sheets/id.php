@@ -54,6 +54,20 @@ if (!class_exists('\\' . __NAMESPACE__ . '\Id')) :
         }
 
         /**
+         * Convert a value stored as HTML to plain text for CSV, notices and plain-text email output
+         *
+         * @param mixed $value
+         *
+         * @return string
+         */
+        public static function toPlainText($value): string
+        {
+            $text = wp_strip_all_tags((string)$value);
+
+            return html_entity_decode($text, ENT_QUOTES, get_bloginfo('charset') ?: 'UTF-8');
+        }
+
+        /**
          * Cache-busting version for a bundled asset, based on its filemtime instead of a hardcoded
          * plugin version that only changes on release (which leaves stale assets cached in dev).
          *
@@ -77,40 +91,29 @@ if (!class_exists('\\' . __NAMESPACE__ . '\Id')) :
         }
 
         /**
-         * Log
+         * Log to PHP's configured error_log
          *
          * @param string      $msg
          * @param string|null $filename
-         * @param string      $emailSubject Leave blank to prevent email from sending
+         * @param string      $emailSubject Deprecated and ignored since 2.4.1
          */
         public static function log($msg, $filename = null, $emailSubject = '')
         {
+            if ($emailSubject !== '') {
+                _deprecated_argument(__METHOD__, '2.4.1', 'Email alerts are no longer sent.');
+            }
+
             $tag = self::PREFIX . (!is_null($filename) ? '-' . $filename : '');
 
-            if (!empty($emailSubject)) {
-                $msg .= PHP_EOL .
-                    "Site URL: " . site_url() . PHP_EOL .
-                    "IP: " . self::getClientIP() . PHP_EOL .
-                    "Browser Data: " . $_SERVER['HTTP_USER_AGENT'];
-            }
-
             error_log('[' . $tag . '] ' . date('Y-m-d H:i:s') . " - $msg");
-
-            if (!empty($emailSubject)) {
-                wp_mail(
-                    self::_getAlertRecipient(),
-                    get_bloginfo('name') . ' - ' . $emailSubject,
-                    $msg
-                );
-            }
         }
 
         /**
          * Log while debug mode is enabled
          *
-         * @param string $msg
+         * @param string      $msg
          * @param string|null $filename
-         * @param string $emailSubject Leave blank to prevent email from sending
+         * @param string      $emailSubject Deprecated and ignored since 2.4.1
          */
         public static function debug($msg, $filename = null, $emailSubject = '')
         {
@@ -122,41 +125,38 @@ if (!class_exists('\\' . __NAMESPACE__ . '\Id')) :
         }
 
         /**
-         * Get email alert recipient or default to admin value
-         *
-         * @return string email address
-         */
-        private static function _getAlertRecipient()
-        {
-            $email = get_option(self::PREFIX . '_alert_recipient');
-            if (empty($email)) {
-                $email = get_option('admin_email');
-            }
-            return $email;
-        }
-
-        /**
          * Get client IP
          *
-         * @return string
+         * Uses REMOTE_ADDR by default. Forwarding headers such as HTTP_X_FORWARDED_FOR
+         * are client controlled, so they are only read when a site behind a trusted
+         * proxy opts in through the `fdsus_client_ip_trusted_headers` filter.
+         *
+         * Not used by the plugin itself, kept for extensions.
+         *
+         * @return string|null
          */
         public static function getClientIP()
         {
-            $server_vars = array(
-                'HTTP_CLIENT_IP',
-                'HTTP_X_FORWARDED_FOR',
-                'HTTP_X_FORWARDED',
-                'HTTP_X_CLUSTER_CLIENT_IP',
-                'HTTP_FORWARDED_FOR',
-                'HTTP_FORWARDED',
-                'REMOTE_ADDR',
+            /**
+             * Filter the $_SERVER keys checked for the client IP before REMOTE_ADDR
+             *
+             * Only add headers that your own reverse proxy or load balancer sets.
+             *
+             * @param string[] $headers e.g. array('HTTP_X_FORWARDED_FOR')
+             */
+            $trustedHeaders = apply_filters('fdsus_client_ip_trusted_headers', array());
+            $serverVars = array_merge(
+                is_array($trustedHeaders) ? array_values($trustedHeaders) : array(),
+                array('REMOTE_ADDR')
             );
-            foreach ($server_vars as $key) {
-                if (array_key_exists($key, $_SERVER) === true) {
-                    foreach (explode(',', $_SERVER[$key]) as $ip) {
-                        if (filter_var($ip, FILTER_VALIDATE_IP) !== false) {
-                            return $ip;
-                        }
+            foreach ($serverVars as $key) {
+                if (!is_string($key) || !isset($_SERVER[$key]) || !is_string($_SERVER[$key])) {
+                    continue;
+                }
+                foreach (explode(',', $_SERVER[$key]) as $ip) {
+                    $ip = trim($ip);
+                    if (filter_var($ip, FILTER_VALIDATE_IP) !== false) {
+                        return $ip;
                     }
                 }
             }

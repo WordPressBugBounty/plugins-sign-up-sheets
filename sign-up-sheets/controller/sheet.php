@@ -176,17 +176,26 @@ class Sheet extends PostTypeBase
         $i = 0;
 
         foreach ($metaValue as $key => $data) {
-            if (isset($data['id']) && $data['id'] !== '' && !in_array((string) $data['id'], $validTaskIds, true)) {
+            // A blank or "0" id (sent by the Add Header row in older admin.js) is a new row
+            $submittedId = isset($data['id']) && is_scalar($data['id']) ? (string) $data['id'] : null;
+            $isNewRow = !isset($data['id']) || $submittedId === '' || $submittedId === '0';
+
+            if (!$isNewRow && ($submittedId === null || !in_array($submittedId, $validTaskIds, true))) {
                 $err++;
-                $this->addAdminNotice(esc_html__('You are not authorized to modify this task.', 'sign-up-sheets'));
+                $this->addAdminNotice(__('You are not authorized to modify this task.', 'sign-up-sheets'));
                 continue;
             }
 
-            if (isset($data['id']) && $data['id'] !== '') {
-                $submittedTaskIds[] = (string) $data['id'];
+            if ($isNewRow) {
+                $data['id'] = '';
+            } else {
+                $submittedTaskIds[] = $submittedId;
             }
 
             $data['sort'] = $i;
+            if (isset($data['title'])) {
+                $data['title'] = wp_kses_post((string)$data['title']);
+            }
             if (empty($data['title'])) {
                 if (!empty($data['id'])) {
                     $toProcess['delete'][] = $data['id']; // Delete if title is empty
@@ -204,17 +213,15 @@ class Sheet extends PostTypeBase
 
                     if ($signupCount > $data['qty']) {
                         $err++;
-                        if (!empty($err)) {
-                            $this->addAdminNotice(
-                                sprintf(
-                                    /* translators: %1$s is replaced with task name, %2$d is replaced with the current number of signups on that task, %3$s is replaced with "person" or "people" depending on the number of signups  */
-                                    esc_html__('The number of spots for task "%1$s" cannot be set below %2$d because it currently has %2$d %3$s signed up. Please clear some spots first before updating this task.', 'sign-up-sheets'),
-                                    esc_html($data['title']),
-                                    $signupCount,
-                                    (($signupCount > 1) ? 'people' : 'person')
-                                )
-                            );
-                        }
+                        $this->addAdminNotice(
+                            sprintf(
+                                /* translators: %1$s is replaced with task name, %2$d is replaced with the current number of signups on that task, %3$s is replaced with "person" or "people" depending on the number of signups  */
+                                __('The number of spots for task "%1$s" cannot be set below %2$d because it currently has %2$d %3$s signed up. Please clear some spots first before updating this task.', 'sign-up-sheets'),
+                                Id::toPlainText($data['title']),
+                                $signupCount,
+                                (($signupCount > 1) ? 'people' : 'person')
+                            )
+                        );
                     }
                 }
             }
@@ -231,17 +238,15 @@ class Sheet extends PostTypeBase
                     $signupCount = count($task->getSignups());
                     if ($signupCount > 0) {
                         $err++;
-                        if (!empty($err)) {
-                            $this->addAdminNotice(
-                                sprintf(
-                                    /* translators: %1$s is replaced with task name, %2$d is replaced with the current number of signups on that task, %3$s is replaced with "person" or "people" depending on the number of signups  */
-                                    esc_html__('The task "%1$s" cannot be removed because it has %2$d %3$s signed up.  Please clear all spots first before removing this task.', 'sign-up-sheets'),
-                                    $task->post_title,
-                                    $signupCount,
-                                    ($signupCount > 1) ? 'people' : 'person'
-                                )
-                            );
-                        }
+                        $this->addAdminNotice(
+                            sprintf(
+                                /* translators: %1$s is replaced with task name, %2$d is replaced with the current number of signups on that task, %3$s is replaced with "person" or "people" depending on the number of signups  */
+                                __('The task "%1$s" cannot be removed because it has %2$d %3$s signed up.  Please clear all spots first before removing this task.', 'sign-up-sheets'),
+                                Id::toPlainText($task->post_title),
+                                $signupCount,
+                                ($signupCount > 1) ? 'people' : 'person'
+                            )
+                        );
                     }
                 }
             }
@@ -249,7 +254,7 @@ class Sheet extends PostTypeBase
         }
 
         // Error handling
-        if (!empty($err)) {
+        if ($err > 0) {
             return false;
         }
 
@@ -306,7 +311,7 @@ class Sheet extends PostTypeBase
      *     'update-nag' => array()
      * );
      *
-     * @param string|false $text
+     * @param string|false $text Plain text, escaped on output in Admin::admin_notices()
      *
      * @return void
      *
@@ -318,12 +323,13 @@ class Sheet extends PostTypeBase
             return;
         }
 
-        $notices = get_transient(Id::PREFIX . '_admin_notices');
+        $transientKey = Admin::getAdminNoticesTransientKey();
+        $notices = get_transient($transientKey);
         if (empty($notices)) {
             $notices = array();
         }
-        $notices['error'][] = esc_html($text);
-        set_transient(Id::PREFIX . '_admin_notices', $notices, 60 * 60);
+        $notices['error'][] = (string)$text;
+        set_transient($transientKey, $notices, 60 * 60);
     }
 
     /**
@@ -414,7 +420,7 @@ class Sheet extends PostTypeBase
         if (dlssus_has_sheet_date() && empty($_GET['task_id'])) : ?>
             <p class="dls-sus-sheet-date">
                 <?php esc_html_e('Date', 'sign-up-sheets'); ?>:
-                <?php echo dlssus_field('date'); ?>
+                <?php echo esc_html(dlssus_field('date')); ?>
             </p>
         <?php endif;
         $before = ob_get_clean();

@@ -273,16 +273,25 @@ class Signup extends SignupParent
     /**
      * Delete a signup
      *
-     * @param int  $id optional signup ID if not already initialized
+     * @param int  $id optional sign-up ID, loads that sign-up when it differs from this one
      * @param bool $checkPermissions
      *
      * @return WP_Error|true
      */
     public function delete($id = 0, $checkPermissions = true)
     {
-        if (empty($id)) {
-            $id = $this->ID;
+        // Permission checks below run against this object, so operate on the matching sign-up
+        if (!empty($id) && (int)$id !== (int)$this->ID) {
+            return (new self((int)$id))->delete(0, $checkPermissions);
         }
+
+        if (!$this->isValid()) {
+            return new WP_Error(
+                'fdsus_signup_not_found',
+                esc_html__('Sign-up not found.', 'sign-up-sheets')
+            );
+        }
+        $id = $this->ID;
 
         if ($checkPermissions && !$this->currentUserCanDelete()) {
             return new WP_Error(
@@ -320,7 +329,7 @@ class Signup extends SignupParent
     /**
      * Update signup
      *
-     * @param int   $signupId     Set to "0" if already set when instantiated
+     * @param int   $signupId     "0" for this sign-up, or another sign-up ID to load and update that one
      * @param array $fields       array of fields and values to insert
      * @param bool  $bypassChecks bypass general frontend checks like duplicate sign-ups
      *
@@ -329,9 +338,14 @@ class Signup extends SignupParent
      */
     public function update($signupId, $fields, $bypassChecks = false)
     {
-        if (empty($signupId)) {
-            $signupId = $this->ID;
+        if (!empty($signupId) && (int)$signupId !== (int)$this->ID) {
+            return (new self((int)$signupId))->update(0, $fields, $bypassChecks);
         }
+
+        if (!$this->isValid()) {
+            throw new Exception(esc_html__('Sign-up not found.', 'sign-up-sheets'));
+        }
+        $signupId = $this->ID;
 
         $cleanFields = $this->cleanArray($fields, 'signup_');
         $cleanFields['date_updated'] = date('Y-m-d H:i:s');
@@ -367,7 +381,7 @@ class Signup extends SignupParent
             'post_title'  => $cleanFields['email'] ? $cleanFields['email'] : '',
         );
         $signupId = wp_update_post($postarr, true);
-        if (empty($signupId || is_wp_error($signupId))) {
+        if (is_wp_error($signupId)) {
             throw new Exception(
                 sprintf(
                     /* translators: %s is replaced with the sign-up email */

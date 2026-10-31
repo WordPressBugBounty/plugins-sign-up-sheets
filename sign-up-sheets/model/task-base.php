@@ -130,6 +130,7 @@ class TaskBase extends Base
     public function add($fields, $sheetId)
     {
         $cleanFields = $this->cleanArray($fields);
+        $cleanFields['title'] = wp_kses_post((string)($cleanFields['title'] ?? ''));
         $cleanFields['sheet_id'] = $sheetId;
         if (empty($cleanFields['qty']) || $cleanFields['qty'] < 2) {
             $cleanFields['qty'] = 1;
@@ -139,10 +140,8 @@ class TaskBase extends Base
                 $cleanFields['date'] = null;
             }
             if (!empty($cleanFields['date'])) {
-                $cleanFields['date'] = date(
-                    'Ymd',
-                    strtotime($cleanFields['date'])
-                );
+                $timestamp = is_string($cleanFields['date']) ? strtotime($cleanFields['date']) : false;
+                $cleanFields['date'] = $timestamp !== false ? date('Ymd', $timestamp) : null;
             }
         } else {
             $cleanFields['date'] = null;
@@ -218,12 +217,14 @@ class TaskBase extends Base
 
         // Clean Data
         $cleanFields = $this->cleanArray($fields);
+        $cleanFields['title'] = wp_kses_post((string)($cleanFields['title'] ?? ''));
         if (isset($cleanFields['date'])) {
             if ($cleanFields['date'] == '') {
                 $cleanFields['date'] = null;
             }
             if (!empty($cleanFields['date'])) {
-                $cleanFields['date'] = date('Ymd', strtotime($cleanFields['date']));
+                $timestamp = is_string($cleanFields['date']) ? strtotime($cleanFields['date']) : false;
+                $cleanFields['date'] = $timestamp !== false ? date('Ymd', $timestamp) : '';
             }
         } else {
             $cleanFields['date'] = '';
@@ -553,12 +554,15 @@ class TaskBase extends Base
             $linkText = esc_html__('Sign up &raquo;', 'sign-up-sheets');
         }
 
+        // Build the full URL first and escape last so no later call can re-decode it
+        $rawUrl = add_query_arg(
+            array('task_id' => $this->ID),
+            remove_query_arg(array('action', 'status', 'tasks', 'signups', 'remove_spot_task_id', '_susnonce'))
+        ) . Settings::maybeGetSignUpLinkHash($this->post_parent);
+
         return sprintf(
             '<a href="%s" class="fdsus-signup-cta">%s</a>',
-            add_query_arg(
-                array('task_id' => $this->ID),
-                esc_url(remove_query_arg(array('action', 'status', 'tasks', 'signups', 'remove_spot_task_id', '_susnonce')))
-            ) . Settings::maybeGetSignUpLinkHash($this->post_parent),
+            esc_url($rawUrl),
             $linkText
         );
     }

@@ -219,7 +219,7 @@ class Export
     private function getSheetRowArray($sheet)
     {
         $row[] = $sheet->ID;
-        $row[] = $sheet->post_title;
+        $row[] = Id::toPlainText($sheet->post_title);
         $row[] = !$sheet->dlssus_use_task_dates && !empty($sheet->dlssus_start_date)
                 ? date('Y-m-d', strtotime($sheet->dlssus_start_date)) : null;
 
@@ -249,7 +249,7 @@ class Export
     {
         $row = array();
         $row[] = $task->ID;
-        $row[] = $task->post_title;
+        $row[] = Id::toPlainText($task->post_title);
 
         /**
          * Filter for headers after task title
@@ -427,24 +427,26 @@ class Export
     /**
      * Clean, escape and sanitize CSV values
      *
-     * @param   string $value input value
+     * @param mixed $value input value, cast to string (arrays are joined with commas)
      *
-     * @return  string   cleaned value
+     * @return string cleaned value
      */
     private function cleanCsv($value)
     {
-        if (empty($value)) {
+        if (is_array($value)) {
+            $value = implode(', ', array_filter($value, 'is_scalar'));
+        } elseif (is_scalar($value) || (is_object($value) && method_exists($value, '__toString'))) {
+            $value = (string)$value;
+        } else {
+            $value = '';
+        }
+
+        if ($value === '') {
             return $value;
         }
 
-        // Prevent CSV Injection - if value starts with +, -, =, @ or " prepend ' to neutralize
-        if (
-            strpos($value, '=') === 0
-            || strpos($value, '@') === 0
-            || strpos($value, '+') === 0
-            || strpos($value, '-') === 0
-            || strpos($value, '"') === 0
-        ) {
+        // Prevent CSV Injection: prefix ' when the value starts with a formula trigger character
+        if (strpbrk($value[0], "=@+-\"\t\r") !== false) {
             $value = "'" . $value;
         }
 

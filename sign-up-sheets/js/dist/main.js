@@ -8,7 +8,10 @@ jQuery(document).ready(function ($) {
 
             $(this).mailcheck({
                 suggested: function (element, suggestion) {
-                    mailcheckSuggestion.html(warnNoticeOpen + 'Did you mean <b><i>' + suggestion.full + '</b></i>?' + noticeClose);
+                    // Insert the typed address as text so it is never parsed as HTML
+                    const notice = $(warnNoticeOpen + 'Did you mean <b><i></i></b>?' + noticeClose);
+                    notice.find('i').text(suggestion.full);
+                    mailcheckSuggestion.empty().append(notice);
                 },
                 empty: function (element) {
                     mailcheckSuggestion.html('');

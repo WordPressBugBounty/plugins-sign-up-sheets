@@ -97,6 +97,12 @@ class EditSignupPage extends PageBase
         if (!$sheet->isValid()) {
             wp_die(__('Sheet invalid', 'sign-up-sheets'));
         }
+
+        // Adding needs edit access to the sheet; editing is authorized per sign-up above
+        $sheetCaps = new CapabilitiesModel(SheetModel::POST_TYPE);
+        if (!$signup && !current_user_can($sheetCaps->get('edit_post'), $sheet->ID)) {
+            wp_die(esc_html__('You do not have sufficient permissions to add sign-ups.', 'sign-up-sheets'));
+        }
         ?>
 
         <div class="wrap dls_sus">
@@ -291,14 +297,18 @@ class EditSignupPage extends PageBase
             return;
         }
 
+        $task = new TaskModel((int)$_GET['task']);
+        $sheet = $task->isValid() ? new SheetModel($task->post_parent) : null;
+        $sheetCaps = new CapabilitiesModel(SheetModel::POST_TYPE);
+        if (!$sheet || !$sheet->isValid() || !current_user_can($sheetCaps->get('edit_post'), $sheet->ID)) {
+            wp_die(esc_html__('You do not have sufficient permissions to add a sign-up.', 'sign-up-sheets'));
+        }
+
         // Add signup
         $signup = new SignupModel();
 
         try {
-            $signup->add($_POST, (int)$_GET['task'], true);
-
-            $task = new TaskModel((int)$_GET['task']);
-            $sheet = new SheetModel($task->post_parent);
+            $signup->add($_POST, $task->ID, true);
 
             // Error Handling
             if (is_array($missingFieldNames = SignupModel::validateRequiredFields($_POST, $sheet))) {
@@ -314,7 +324,7 @@ class EditSignupPage extends PageBase
             wp_redirect(
                 add_query_arg(
                     array('notice' => 'added'),
-                    Settings::getManageSignupsPageUrl($_GET['sheet'])
+                    Settings::getManageSignupsPageUrl($sheet->ID)
                 )
             );
         } catch (Exception $e) {
@@ -351,7 +361,12 @@ class EditSignupPage extends PageBase
                         continue;
                     }
                     $selected = ($args['initial']['user_id'] == $user->ID) ? ' selected="selected"' : null;
-                    echo sprintf('<option value="%s"%s>%s</option>', $user->ID, $selected, $user->user_login . ' (' . $user->display_name . ')');
+                    echo sprintf(
+                        '<option value="%d"%s>%s</option>',
+                        (int)$user->ID,
+                        $selected,
+                        esc_html($user->user_login . ' (' . $user->display_name . ')')
+                    );
                 }
                 ?>
             </select>

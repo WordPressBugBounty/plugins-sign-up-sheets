@@ -106,20 +106,37 @@ class Base
             return false;
         }
 
-        // Normalize backslashes to forward slashes before parsing: browsers
-        // treat a leading "/\" (or double-encoded equivalent) as a
-        // scheme-relative URL pointing off-site, but parse_url() sees it as
-        // a path-only value and lets it through unless we normalize first.
-        $redirect = str_replace('\\', '/', $redirect);
-        $parsedRedirect = parse_url($redirect);
+        // Validate two forms of the value, and both must pass:
+        // 1. The raw value, as wp_redirect() will send it. Its sanitizer
+        //    deletes control characters, backslashes and "%0d"/"%0a" tokens,
+        //    which can collapse "/<TAB>//host" or "h\ttps://host" into an
+        //    off-site URL that parse_url() never saw.
+        // 2. The backslash-normalized value, because browsers treat "\" as
+        //    "/" (a leading "/\" or "\\" is scheme-relative and off-site).
+        $candidates = array($redirect, str_replace('\\', '/', $redirect));
 
-        if (
-            empty($parsedRedirect)
-            || !is_array($parsedRedirect)
-            || isset($parsedRedirect['scheme'])
-            || isset($parsedRedirect['host'])
-        ) {
-            return false;
+        foreach ($candidates as $candidate) {
+            // Strip ASCII control characters (0x00-0x1F, 0x7F) explicitly,
+            // then apply the same sanitizer wp_redirect() applies.
+            $candidate = preg_replace('/[\x00-\x1F\x7F]+/', '', (string) $candidate);
+            $candidate = wp_sanitize_redirect((string) $candidate);
+
+            // Reject values that are empty once normalized, or scheme-relative,
+            // regardless of what parse_url() reports for scheme/host.
+            if ($candidate === '' || strpos($candidate, '//') === 0) {
+                return false;
+            }
+
+            $parsedRedirect = parse_url($candidate);
+
+            if (
+                empty($parsedRedirect)
+                || !is_array($parsedRedirect)
+                || isset($parsedRedirect['scheme'])
+                || isset($parsedRedirect['host'])
+            ) {
+                return false;
+            }
         }
 
         return true;

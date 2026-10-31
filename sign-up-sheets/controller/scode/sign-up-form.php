@@ -463,9 +463,10 @@ class SignUpForm extends Base
         // Add Signup
         if (!$err) {
             try {
-                $taskIds = $_REQUEST['signup_task_ids'];
+                // Only the tasks validated in maybeProcessSignupForm(), never the raw request values
                 $taskIndex = 0;
-                foreach ($taskIds as $taskId) {
+                foreach ($tasks as $task) {
+                    $taskId = (int)$task->ID;
                     $errorMsg = '';
                     /**
                      * Filter the error check that runs when processing the signup form before the new signup is added
@@ -534,8 +535,7 @@ class SignUpForm extends Base
                     $signup = new SignupModel();
                     $signupId = $signup->add($allowedFields, $taskId);
 
-                    $task = new TaskModel($taskId);
-                    $successTaskIds[] = (int)$taskId;
+                    $successTaskIds[] = $taskId;
                     $successSignupIds[] = (int)$signupId;
 
                     $sendSignupConfirmationEmail = !empty($_POST['signup_email']);

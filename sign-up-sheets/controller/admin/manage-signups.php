@@ -126,7 +126,7 @@ class ManageSignups extends PageBase
             $idsToClear = (int)$_GET['clear'];
         }
 
-        $sheetId = (int)$_GET['sheet_id'];
+        $sheetId = isset($_GET['sheet_id']) ? absint($_GET['sheet_id']) : 0;
 
         if (empty($idsToClear) || empty($sheetId)) {
             return;
@@ -137,7 +137,7 @@ class ManageSignups extends PageBase
                 is_array($idsToClear)
                 && (
                     !isset($_POST['manage_signup_nonce'])
-                    || !wp_verify_nonce($_POST['manage_signup_nonce'], 'clear-multiple-signups')
+                    || !wp_verify_nonce($_POST['manage_signup_nonce'], 'clear-multiple-signups_' . $sheetId)
                 )
             )
             || (
@@ -158,8 +158,20 @@ class ManageSignups extends PageBase
         }
 
         $sheet = new SheetModel($sheetId);
-        if (!$sheet->isValid()) {
+        if (!$sheet->isValid() || $sheet->post_type !== SheetModel::POST_TYPE) {
             Notice::add('error', esc_html__('Invalid Sheet', 'sign-up-sheets'), false, 'fdsus-sheet-invalid');
+            return;
+        }
+
+        // Same sheet-level gate as page(); deleteSignups() still checks each sign-up
+        $sheetCaps = new Capabilities(SheetModel::POST_TYPE);
+        if (!current_user_can($sheetCaps->get('edit_post'), $sheet->ID)) {
+            Notice::add(
+                'error',
+                esc_html__('You do not have sufficient permissions to access this page.', 'sign-up-sheets'),
+                false,
+                'fdsus-clear-not-permitted'
+            );
             return;
         }
 

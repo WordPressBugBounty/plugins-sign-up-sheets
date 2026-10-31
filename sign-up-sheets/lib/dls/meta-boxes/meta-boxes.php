@@ -14,6 +14,19 @@
  * checkboxes (other features may be added in the future).
  *
  *  ## Changelog
+ *  ### 2.0.0
+ *  * **[Breaking Change]** Removed the field types, hooks and AJAX handlers listed below. Code that
+ *    registers these field types or uses these hooks must be updated or will no longer work.
+ *  * Removed the unused `show_column` admin column, quick edit and bulk edit support,
+ *    including the `dlsmb_save_bulk_edit` AJAX handler.
+ *  * Removed the unused `image` field type, its `dlsmb_image_data` AJAX handler and
+ *    the media library tab filter.
+ *  * Removed the unused Google Maps `map` field type, `addMapJs()` and `assets/google-map.js`.
+ *  * Removed the bundled jQuery UI datepicker fallback since core always registers it.
+ *  * Removed the unused `timepicker` and `datetimepicker` field types and the bundled
+ *    jQuery Timepicker Addon, along with the `dlsmb_timepicker_args` and
+ *    `dlsmb_datetimepicker_args` filters.
+ *
  *  ### 1.1.1
  *  * Hardened the bulk edit AJAX handler with nonce verification and capability checks.
  *  * SUS-185: Hardened `capturePreviewMetaToTransient()` with nonce verification and an
@@ -31,7 +44,7 @@
  *  * Fixed taxonomy tab toggle ("All" / "Most Used").
  *  * Applied PSR-12 formatting and PHPStan compliance cleanup.
  *
- * @version 1.1.1
+ * @version 2.0.0
  * @author Fetch Designs & Liventus, Inc.
  * @copyright 2013-2026 Fetch Designs <https://www.fetchdesigns.com/>
  * @license http://opensource.org/licenses/gpl-license.php GNU Public License
@@ -53,7 +66,7 @@ class MetaBoxes
      * @var array $meta_box
      */
     public $prefix = 'dlsmb';
-    public $version = '1.1.1';
+    public $version = '2.0.0';
     private $meta_box;
     public static $addTimeDateJqueryDone = false;
 
@@ -300,13 +313,11 @@ class MetaBoxes
                     'field' => null,
                     'values' => array(),
                 ),
-                'map_api_key' => null,
                 'style' => null,
                 'wrap_class' => null, // appended to class attribute string on parent wrapping element
                 'class' => null, // appended to class attribute string (ex: 'chosen-select' on a multiselect type)
                 'ui_enhanced' => 'auto', // 'auto' | 'none' | 'tom' – enhanced UI for selects
                 'append' => null, // append after field
-                'show_column' => false, // show in admin column grid
                 'args' => array(), // arguments to pass to related function (like wp_editor)
                 'disabled' => false, // if field is disabled for editing
                 'box_label_override' => null, // overrides the label on a single checkbox
@@ -318,15 +329,7 @@ class MetaBoxes
 
         add_action('add_meta_boxes', array(&$this, 'addMetaBoxes'), 10, 2);
         add_action('save_post', array(&$this, 'saveDetails'), 10, 2);
-        add_action('wp_ajax_dlsmb_image_data', array(&$this, 'ajaxImageData'));
         add_action('admin_enqueue_scripts', array(&$this, 'adminEnqueueScripts'), 10);
-        add_filter('media_upload_tabs', array($this, 'removeMediaLibraryTab'));
-        add_filter('manage_posts_columns', array(&$this, 'postsColumns'), 10, 2);
-        add_action('manage_posts_custom_column', array(&$this, 'populatePostsColumns'), 10, 2);
-        add_action('bulk_edit_custom_box', array(&$this, 'addToBulkQuickEditCustomBox'), 10, 2);
-        add_action('quick_edit_custom_box', array(&$this, 'addToBulkQuickEditCustomBox'), 10, 2);
-        add_action('admin_footer-edit.php', array(&$this, 'quickEditJS'));
-        add_action('wp_ajax_' . $this->prefix . '_save_bulk_edit', array(&$this, 'saveBulkEdit'));
         add_action('admin_head', array(&$this, 'addTimeDateJquery'));
         // Preview support via transients (no DB writes on preview)
         add_action('admin_init', array($this, 'capturePreviewMetaToTransient'));
@@ -337,42 +340,15 @@ class MetaBoxes
     }
 
     /**
-     * Filter the time jQuery UI time boxes to allow for 12 or 24 hour clocks.
+     * Output inline admin JS for show_when field dependencies and taxonomy tabs (once per request)
      */
     public function addTimeDateJquery()
     {
         if (! self::$addTimeDateJqueryDone) {
-            $timePicker24hours = false;
-            $dateTimePicker24hours = false;
-
-            $dateTimePicker24hours = apply_filters('dlsmb_datetimepicker_args', $dateTimePicker24hours);
-            $timePicker24hours = apply_filters('dlsmb_timepicker_args', $timePicker24hours);
-
-            $timePickerFormat = $timePicker24hours ? 'HH:mm' : 'hh:mm tt';
-            $dateTimePickerFormat = $dateTimePicker24hours ? 'HH:mm' : 'hh:mm tt';
-
             ?>
             <script type="text/javascript">
                 (function ($) {
                     $(document).ready(function () {
-                        $('body').on('focus', '.dlsmb-timepicker', function () {
-                            $(this).timepicker({
-                                timeFormat: '<?php echo $timePickerFormat; ?>',
-                                controlType: 'select',
-                                oneLine: true
-                            });
-                        });
-
-                        // Datetimepicker
-                        $('body').on('focus', '.dlsmb-datetimepicker', function () {
-                            $(this).datetimepicker({
-                                dateFormat: "yy-mm-dd",
-                                timeFormat: "<?php echo $dateTimePickerFormat; ?>",
-                                controlType: 'select',
-                                oneLine: true
-                            });
-                        });
-
                         // Field dependency handler
                         function evalDependencies() {
                             $('[data-show-when-field]').each(function(){
@@ -714,10 +690,14 @@ class MetaBoxes
             $value = null;
 
             // Remove blanks from repeater
-            if ($field['type'] == 'repeater' && isset($_POST[$field['key']])) {
+            if ($field['type'] == 'repeater' && isset($_POST[$field['key']]) && is_array($_POST[$field['key']])) {
                 usort($field['fields'], array(&$this, 'sortByOrder'));
                 foreach ($_POST[$field['key']] as $key => $value) {
                     $has_value = false;
+                    if (!is_array($value)) {
+                        unset($_POST[$field['key']][$key]);
+                        continue;
+                    }
                     foreach ($value as $v) {
                         if (isset($v) && $v != '') {
                             $has_value = true;
@@ -734,7 +714,7 @@ class MetaBoxes
             if (isset($_POST[$field['key']])) {
                 $value = $_POST[$field['key']];
             }
-            $value = (isset($value)) ? $value : null;
+            $value = (isset($value)) ? $this->sanitizeFieldValue($value, $field) : null;
             $meta_key = $field['key'];
             $meta_value = $value;
 
@@ -765,6 +745,78 @@ class MetaBoxes
     }
 
     /**
+     * Sanitize a submitted value according to its field type
+     *
+     * Values are expected slashed, as received in $_POST, and are returned slashed.
+     * A field may set 'sanitize' => 'plaintext' (textarea, keeps literal "<...>" text) or 'kses' (allows post content HTML). On a repeater it is the default for its cells.
+     *
+     * @param mixed $value
+     * @param array $field
+     *
+     * @return string|array<int|string, mixed>
+     */
+    private function sanitizeFieldValue($value, $field)
+    {
+        $type = isset($field['type']) ? $field['type'] : '';
+
+        if ($type === 'repeater') {
+            if (!is_array($value)) {
+                return '';
+            }
+            // A repeater-level 'sanitize' is the default for any cell that doesn't set its own
+            $cellDefault = isset($field['sanitize']) ? array('sanitize' => $field['sanitize']) : array();
+            $subFields = array();
+            foreach ((array)($field['fields'] ?? array()) as $subField) {
+                if (isset($subField['key'])) {
+                    $subFields[$subField['key']] = $subField + $cellDefault;
+                }
+            }
+            foreach ($value as $rowKey => $row) {
+                if (!is_array($row)) {
+                    unset($value[$rowKey]);
+                    continue;
+                }
+                foreach ($row as $cellKey => $cell) {
+                    $row[$cellKey] = $this->sanitizeFieldValue(
+                        $cell,
+                        isset($subFields[$cellKey]) ? $subFields[$cellKey] : array('type' => 'text') + $cellDefault
+                    );
+                }
+                $value[$rowKey] = $row;
+            }
+            return $value;
+        }
+
+        if (is_array($value)) {
+            foreach ($value as $k => $v) {
+                $value[$k] = $this->sanitizeFieldValue($v, array('type' => $type));
+            }
+            return $value;
+        }
+
+        if (!is_scalar($value)) {
+            return '';
+        }
+
+        // Fields rendered as HTML (e.g. task titles) keep the post content tag allowlist
+        if ($type === 'wysiwyg' || (isset($field['sanitize']) && $field['sanitize'] === 'kses')) {
+            return wp_slash(wp_kses_post(wp_unslash((string)$value)));
+        }
+
+        switch ($type) {
+            case 'textarea':
+                // Plain-text bodies (e.g. email templates) keep literal "<...>" runs such as "<{removal_link}>"
+                if (isset($field['sanitize']) && $field['sanitize'] === 'plaintext') {
+                    $value = str_replace(array("\r\n", "\r"), "\n", wp_check_invalid_utf8((string)$value));
+                    return trim($value);
+                }
+                return sanitize_textarea_field((string)$value);
+            default:
+                return sanitize_text_field((string)$value);
+        }
+    }
+
+    /**
      * Save meta
      *
      * @param int   $postId
@@ -773,10 +825,17 @@ class MetaBoxes
      */
     private function _saveMeta($postId, $value, $field)
     {
-        // Convert display date format to db date Ymd
+        // Convert display date format to db date Ymd, saving unparseable input as empty
         if ($field['type'] === 'datepicker') {
+            if (is_array($value)) {
+                $value = reset($value);
+            }
+            if (!is_scalar($value)) {
+                $value = '';
+            }
             if (!empty($value) && $value != '0000-00-00') {
-                $value = date('Ymd', strtotime($value));
+                $timestamp = strtotime(sanitize_text_field(wp_unslash((string)$value)));
+                $value = $timestamp !== false ? date('Ymd', $timestamp) : '';
             }
         }
 
@@ -813,49 +872,6 @@ class MetaBoxes
     }
 
     /**
-     * Echo image data in JSON format (for use with AJAX)
-     */
-    public function ajaxImageData()
-    {
-        $options = array(
-            'attachment_id' => null,
-        );
-        $options = array_merge($options, $_GET);
-
-        $return = array();
-
-        if (empty($options['attachment_id'])) {
-            die(0);
-        }
-        $image = wp_get_attachment_image_src(intval($_GET['attachment_id']), 'thumbnail');
-
-        $return = array(
-            'id' => intval($_GET['attachment_id']),
-            'preview' => $image[0],
-            'preview_height' => $image[1],
-            'preview_width' => $image[2],
-        );
-
-        echo json_encode($return);
-        die(0);
-    }
-
-    /**
-     * Remove media library tab
-     *
-     * @param $tabs
-     * @return mixed
-     */
-    public function removeMediaLibraryTab($tabs)
-    {
-        if (isset($_REQUEST['dlsmb']) && $_REQUEST['dlsmb'] == 'yes') {
-            unset($tabs['type_url']);
-            return $tabs;
-        }
-        return $tabs;
-    }
-
-    /**
      * Cache-busting version for a bundled asset, based on its filemtime instead of a hardcoded
      * string that has to be bumped by hand.
      *
@@ -873,18 +889,7 @@ class MetaBoxes
      */
     public function adminEnqueueScripts()
     {
-        wp_enqueue_media();
-
-        // Datepicker (check in case older WP version since it didn't have jquery-ui-datepicker)
-        if (! wp_script_is('jquery-ui-datepicker', 'registered')) {
-            wp_enqueue_script(
-                'jquery-ui-datepicker',
-                plugins_url('assets/jquery.ui.datepicker.min.js', __FILE__),
-                array( 'jquery-ui-core' ),
-                $this->assetVersion('assets/jquery.ui.datepicker.min.js', '1.8.9'),
-                1
-            );
-        }
+        // Datepicker (registered by core)
         wp_enqueue_script('jquery-ui-datepicker');
 
         // Enqueue jQuery UI CSS that matches UI version
@@ -898,21 +903,6 @@ class MetaBoxes
             // CDN-hosted, so use core's own jquery-ui-core version instead of a local filemtime.
             wp_enqueue_style($this->prefix . '-jquery-ui', $url, array(), $ui_core->ver);
         }
-
-        // Timepicker
-        wp_enqueue_script(
-            $this->prefix . '-timepicker',
-            plugins_url('assets/jquery.ui.timepicker-addon.js', __FILE__),
-            array( 'jquery-ui-datepicker' ),
-            $this->assetVersion('assets/jquery.ui.timepicker-addon.js', '1.5.3'),
-            true
-        );
-        wp_enqueue_style(
-            $this->prefix . '-timepicker',
-            plugins_url('assets/jquery.ui.timepicker-addon.css', __FILE__),
-            array(),
-            $this->assetVersion('assets/jquery.ui.timepicker-addon.css', '1.5.3')
-        );
 
         // Tom Select (Enhanced Select UI)
         wp_enqueue_script(
@@ -933,151 +923,16 @@ class MetaBoxes
         wp_enqueue_script(
             $this->prefix . '-main',
             plugins_url('assets/admin.js', __FILE__),
-            array( 'jquery', 'jquery-ui-sortable', 'media-upload', $this->prefix . '-timepicker' ),
+            array( 'jquery', 'jquery-ui-sortable', 'jquery-ui-datepicker' ),
             $this->assetVersion('assets/admin.js', $this->version),
             true
         );
         wp_enqueue_style(
             $this->prefix . '-style',
             plugins_url('assets/style.css', __FILE__),
-            array( $this->prefix . '-timepicker' ),
+            array(),
             $this->assetVersion('assets/style.css', $this->version)
         );
-    }
-
-    public function postsColumns($columns, $postType)
-    {
-        if ($postType == $this->meta_box['post_type']) {
-            foreach ($this->meta_box['fields'] as $field) {
-                if (empty($field['show_column']) || $field['show_column'] !== true) {
-                    continue;
-                }
-                $columns[$field['key']] = $field['label'];
-            }
-            reset($this->meta_box);
-        }
-        return $columns;
-    }
-
-    public function populatePostsColumns($column_name, $postId)
-    {
-        foreach ($this->meta_box['fields'] as $field) {
-            if (empty($field['show_column']) || $field['show_column'] !== true) {
-                continue;
-            }
-            if ($column_name != $field['key']) {
-                continue;
-            }
-
-            // Set column output
-            $text = null;
-            $values = get_post_meta($postId, $field['key']);
-
-            switch ($field['type']) {
-                case 'multiselect':
-                    $text = implode(', ', $values) . '<span class="dlsmb-qe-value">' . json_encode($values, JSON_FORCE_OBJECT) . '</span>';
-                    break;
-                default:
-                    $text = '<span class="dlsmb-qe-value">' . implode(', ', $values) . '</span>';
-            }
-
-            /**
-             * Filter the visible displayed information for this column cell
-             *
-             * @since 1.0.0
-             *
-             * @param string $display_output The actual content that will be displayed to users
-             * @param string $column_name
-             * @param int $postId
-             * @param array $field The meta field
-             * @param array $values The result of get_post_meta() for this field
-             */
-            $display = apply_filters(
-                $this->prefix . '_column_display',
-                implode(', ', $values),
-                $column_name,
-                $postId,
-                $field,
-                $values
-            );
-
-            /**
-             * Filter the quick edit value for this column cell
-             *
-             * @since 1.0.0
-             *
-             * @param string $display_output The current quick edit value
-             * @param string $column_name
-             * @param int $postId
-             * @param array $field The meta field
-             * @param array $values The result of get_post_meta() for this field
-             */
-            $qe_value = apply_filters(
-                $this->prefix . '_column_qe_value',
-                json_encode($values),
-                $column_name,
-                $postId,
-                $field,
-                $values
-            );
-
-            $output = $display . '<span class="dlsmb-qe-value">' . $qe_value . '</span>';
-
-            echo sprintf(
-                '<div id="%s-%s">%s</div>',
-                $column_name,
-                $postId,
-                $output
-            );
-        }
-        reset($this->meta_box);
-    }
-
-    public function addToBulkQuickEditCustomBox($column_name, $postType)
-    {
-        if ($postType !== $this->meta_box['post_type']) {
-            return;
-        }
-
-        $i = 0;
-        foreach ($this->meta_box['fields'] as $field) {
-            if (empty($field['show_column']) || $field['show_column'] !== true) {
-                continue;
-            }
-            if ($column_name != $field['key']) {
-                continue;
-            }
-            $i++;
-
-            if ($i === 1) {
-                ?>
-                <div class="dlsmb-field dlsmb-field-type-<?php echo $field['type'] ?> dlsmb-field-key-<?php echo $field['type'] ?>-<?php echo $field['key'] ?>">
-                <fieldset class="inline-edit-col-right">
-                <div class="inline-edit-col">
-                <div class="inline-edit-group">
-                <?php
-            }
-            ?>
-            <label class="inline-edit-status">
-            <span class="title"><?php echo esc_html($field['label']); ?></span>
-            <?php
-
-            $this->_displayInput($field, null);
-            ?>
-            </label>
-
-            <?php
-        }
-        reset($this->meta_box);
-        if ($i > 0) {
-            ?>
-            </div><!-- .inline-edit-group -->
-            </div><!-- .inline-edit-col -->
-            </fieldset>
-            </div>
-            <!-- .dlsmb-field -->
-            <?php
-        }
     }
 
     /**
@@ -1249,30 +1104,6 @@ class MetaBoxes
                 echo '</select>';
                 break;
 
-            case 'image':
-                if (!empty($value)) {
-                    $image = wp_get_attachment_image_src($value, 'thumbnail');
-                }
-                $image_style = (!empty($image)) ? 'style="width: ' . $image[1] . 'px;"' : null;
-                $image_output = (!empty($image)) ? '<img src="' . $image[0] . '" width="' . $image[1] . '" height="' . $image[2] . '" alt="" />' : null;
-                echo '
-                    <div class="dlsmb-image-wrap" ' . $image_style . '>
-                        <div class="dlsmb-preview-image">
-                            <div class="dlsmb-image-hover">
-                                <ul>
-                                    <li class="dlsmb-image-hover-icon dlsmb-image-hover-edit"><a href="#" title="' . esc_html__('Edit', 'sign-up-sheets') . '"></a></li>
-                                    <li class="dlsmb-image-hover-icon dlsmb-image-hover-remove"><a href="#" title="' . esc_html__('Remove', 'sign-up-sheets') . '"></a></li>
-                                </ul>
-                            </div>
-                            ' . $image_output . '
-                        </div>
-                        <input type="hidden" id="' . $id . '" name="' . $field_name . '" class="dlsmb-input-image" value="' . $value . '" />
-                        <input type="button" class="button dlsmb-add-image" value="Add Image" />
-                        <img class="dlsmb-ajax-loading" alt="" src="' . admin_url('images/wpspin_light.gif') . '">
-                    </div>
-                ';
-                break;
-
             case 'repeater':
                 $value = (array)$this->safeMaybeUnserialize($value);
                 $blank_row = array();
@@ -1361,29 +1192,6 @@ class MetaBoxes
                 echo '<input type="text" id="' . $id . '" name="' . $field_name . '" value="' . $value . '" class="dlsmb-field-element dlsmb-datepicker"' . (!empty($field['style']) ? ' style="' . $field['style'] . '"' : null) . ' />';
                 break;
 
-            case 'timepicker':
-                if (is_array($value)) {
-                    $value = reset($value);
-                }
-                if (!empty($value)) {
-                    $value = date('h:i a', strtotime($value));
-                }
-                echo '<input type="text" id="' . $id . '" name="' . $field_name . '" value="' . $value . '" class="dlsmb-field-element dlsmb-timepicker"' . (!empty($field['style']) ? ' style="' . $field['style'] . '"' : null) . ' />';
-                break;
-
-            case 'datetimepicker':
-                if (is_array($value)) {
-                    $value = reset($value);
-                }
-                if (!empty($value)) {
-                    $value = date('Y-m-d h:i a', $value);
-                } elseif ($value == 0) {
-                    $value = '';
-                }
-
-                echo '<input type="text" id="' . $id . '" name="' . $field_name . '" value="' . $value . '" class="dlsmb-field-element dlsmb-datetimepicker"' . (!empty($field['style']) ? ' style="' . $field['style'] . '"' : null) . ' />';
-                break;
-
             case 'timezone':
                 $current_offset = get_option('gmt_offset');
                 $tzstring = $value;
@@ -1419,33 +1227,6 @@ class MetaBoxes
                     !empty($field['style']) ? ' style="' . $field['style'] . '"' : null,
                     !empty($field['disabled']) ? ' disabled="disabled"' : null
                 );
-                break;
-
-            case 'map':
-                $value = (array)$this->safeMaybeUnserialize($value);
-                $value['address'] = isset($value['address']) ? $value['address'] : '';
-                $value['lat'] = isset($value['lat']) ? $value['lat'] : '';
-                $value['long'] = isset($value['long']) ? $value['long'] : '';
-                if (empty($field['map_api_key'])) {
-                    $error_class = 'map-not-loaded';
-                    $msg = '<p>' . esc_html__('Map not loaded. Check your api key.', 'sign-up-sheets') . '</p>';
-                } else {
-                    $error_class = '';
-                    $msg = '';
-                }
-                echo '<input type="hidden" id="dlsmb-map-address" name="' . $field_name . '[address]" value="' . esc_attr($value['address']) . '">';
-                echo '<input type="hidden" id="dlsmb-map-lat" name="' . $field_name . '[lat]" value="' . esc_attr($value['lat']) . '">';
-                echo '<input type="hidden" id="dlsmb-map-long" name="' . $field_name . '[long]" value="' . esc_attr($value['long']) . '">';
-                echo '<input id="searchInput" class="controls" type="text" placeholder="Enter a location">
-                      <div id="map" class="' . $error_class . '">' . $msg . '</div>
-                      <ul id="geoData">
-                          <li>Full Address: <span id="location">' . $value['address'] . '</span></li>
-                          <li>Latitude: <span id="lat">' . $value['lat'] . '</span></li>
-                          <li>Longitude: <span id="lon">' . $value['long'] . '</span></li>
-                      </ul>';
-                if ($field['map_api_key']) {
-                    $this->addMapJs($field['map_api_key']);
-                }
                 break;
 
             default:
@@ -1513,270 +1294,5 @@ class MetaBoxes
         $asId = rtrim($asId, '-');
 
         return $asId;
-    }
-
-    /**
-     * Register/Enqueue map js
-     *
-     * @param string $key
-     */
-    public function addMapJs($key)
-    {
-        wp_register_script(
-            $this->prefix . '-map-js',
-            plugins_url($path = 'assets/google-map.js', __FILE__),
-            array('jquery'),
-            $this->assetVersion($path),
-            false
-        );
-        wp_localize_script($this->prefix . '-map-js', 'dlsmbGoogleApiKey', $key);
-        wp_enqueue_script($this->prefix . '-map-js');
-    }
-
-    /**
-     * Populate quick edit values
-     */
-    public function quickEditJS()
-    {
-        // Skip if no quick edit fields
-        $has_quick_edit_field = false;
-        foreach ($this->meta_box['fields'] as $field) {
-            if (empty($field['show_column']) || $field['show_column'] !== true) {
-                continue;
-            }
-            $has_quick_edit_field = true;
-        }
-        if (!$has_quick_edit_field) {
-            return;
-        }
-        if (get_post_type() != $this->meta_box['post_type']) {
-            return;
-        }
-        ?>
-
-        <!-- Edit Scripts: <?php echo $this->meta_box['id']; ?> -->
-        <script type="text/javascript">
-            (function ($) {
-
-                function padZero(inNumber){
-                    if( isNaN(inNumber) ) return;
-
-                    if(inNumber<10){
-                        outNumber = '0' + inNumber.toString();
-                    }else{
-                        outNumber = inNumber;
-                    }
-                    return outNumber
-                }
-
-                function timeConverter(UNIX_timestamp){
-                    var a = new Date(UNIX_timestamp * 1000);
-                    var months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-                    var year = a.getFullYear();
-                    var month = padZero(a.getMonth() + 1);
-                    var date =  padZero(a.getDate());
-                    var hour = padZero(a.getHours());
-                    var min = padZero(a.getMinutes());
-                    var sec = padZero(a.getSeconds());
-                    var time =  year + '-' + month + '-' + date + ' ' + hour + ':' + min  ;
-                    return time;
-                }
-
-
-                // QUICK EDIT
-
-                // Create a copy of the WP inline edit post function
-                var wp_inline_edit = inlineEditPost.edit;
-                // Then overwrite function with custom code
-                inlineEditPost.edit = function (id) {
-
-                    // "call" the original WP edit function (we don't want to leave WordPress hanging)
-                    wp_inline_edit.apply(this, arguments);
-
-                    // Get post ID
-                    var post_id = 0;
-                    if (typeof( id ) == 'object')
-                        post_id = parseInt(this.getId(id));
-
-                    if (post_id > 0) {
-
-                        // define the edit row
-                        var edit_row = $('#edit-' + post_id);
-
-                        <?php
-                        foreach ($this->meta_box['fields'] as $field) :
-                            if (empty($field['show_column']) || $field['show_column'] !== true) {
-                                continue;
-                            }
-                            ?>
-                            var <?php echo $field['key'] ?> = $.parseJSON($('#<?php echo $field['key']; ?>-' + post_id + ' SPAN.dlsmb-qe-value').text());
-                            <?php
-                            // Set value
-                            switch ($field['type']) {
-                                case 'radio':
-                                case 'checkbox':
-                                case 'checkboxes':
-                                case 'select':
-                                    ?>
-                                    edit_row.find('select[name="<?php echo $field['key']; ?>"]').val(<?php echo $field['key'] ?>[0]);
-                                    <?php
-                                    break;
-                                case 'image':
-                                case 'repeater':
-                                case 'datepicker':
-                                case 'timepicker':
-                                case 'timezone':
-                                case 'hidden':
-                                    // @todo finish
-                                    break;
-
-                                case 'datetimepicker':
-                                    ?>
-                                    edit_row.find('input[name="<?php echo $field['key']; ?>"]').val(<?php echo $field['key'] ?>[0]);
-                                    <?php
-                                    break;
-                                case 'multiselect':
-                                    // @todo Fix "chosen" on quick edit
-                                    ?>
-                                    jQuery.each(<?php echo $field['key'] ?>, function (k, v) {
-                                        edit_row.find('SELECT#dlslot_venue_id option[value="' + v + '"]').prop('selected', true).trigger('chosen:updated');
-                                    });
-                                    <?php
-                                    break;
-
-                                case 'textarea':
-                                    ?>
-                                    edit_row.find('textarea[name="<?php echo $field['key']; ?>"]').val(<?php echo $field['key'] ?>[0]);
-                                    <?php
-                                    break;
-
-                                case 'text':
-                                default:
-                                    ?>
-                                    edit_row.find('input[name="<?php echo $field['key']; ?>"]').val(<?php echo $field['key'] ?>);
-                                    <?php
-                                    break;
-                            }
-                        endforeach;
-                        reset($this->meta_box['fields']);
-                        ?>
-
-                            }
-
-                };
-
-                // BATCH EDIT
-                //TODO
-                $('body').on('click', '#bulk_edit', function () {
-
-                    // define the bulk edit row
-                    var bulk_row = $('#bulk-edit');
-
-                    // get the selected post ids that are being edited
-                    var post_ids = new Array();
-                    bulk_row.find('#bulk-titles').children().each(function () {
-                        post_ids.push($(this).attr('id').replace(/^(ttle)/i, ''));
-                    });
-
-                    // Get meta field values
-                    <?php
-                    foreach ($this->meta_box['fields'] as $field) :
-                        if (empty($field['show_column']) || $field['show_column'] !== true) {
-                            continue;
-                        }
-
-                        // Set value
-                        switch ($field['type']) {
-                            case 'radio':
-                            case 'checkbox':
-                            case 'checkboxes':
-                            case 'image':
-                            case 'repeater':
-                            case 'datepicker':
-                            case 'timepicker':
-                                // @todo finish
-                                break;
-
-                            case 'select':
-                            case 'multiselect':
-                            case 'timezone':
-                                ?>
-                                var <?php echo $field['key']; ?> = bulk_row.find('select[name="<?php echo $field['key']; ?>"]').val();
-                                <?php
-                                break;
-
-                            case 'textarea':
-                                ?>
-                                var <?php echo $field['key']; ?> = bulk_row.find('textarea[name="<?php echo $field['key']; ?>"]').val();
-                                <?php
-                                break;
-
-                            case 'text':
-                            default:
-                                ?>
-                                var <?php echo $field['key']; ?> = bulk_row.find('input[name="<?php echo $field['key']; ?>"]').val();
-                                <?php
-                                break;
-                        }
-                    endforeach;
-                    reset($this->meta_box['fields']);
-                    ?>
-
-                    // Save data
-                    $.ajax({
-                        url: ajaxurl,
-                        type: 'POST',
-                        async: true,
-                        cache: false,
-                        data: {
-                            action: '<?php echo $this->prefix ?>_save_bulk_edit',
-                            _wpnonce: '<?php echo esc_js(wp_create_nonce($this->prefix . '_bulk_edit')); ?>',
-                            post_ids: post_ids
-                            <?php
-                            foreach ($this->meta_box['fields'] as $field) :
-                                if (empty($field['show_column']) || $field['show_column'] !== true) {
-                                    continue;
-                                }
-                                echo ", {$field['key']} : {$field['key']}\n";
-                            endforeach;
-                            reset($this->meta_box['fields']);
-                            ?>
-                        }
-                    });
-
-                });
-
-            })(jQuery);
-        </script>
-        <?php
-    }
-
-    /**
-     * Save bulk edit
-     */
-    public function saveBulkEdit()
-    {
-        check_ajax_referer($this->prefix . '_bulk_edit');
-        if (!current_user_can('edit_posts')) {
-            wp_die(-1);
-        }
-
-        $postIds = (isset($_POST['post_ids']) && !empty($_POST['post_ids'])) ? $_POST['post_ids'] : array();
-        if (empty($postIds) || !is_array($postIds)) {
-            return;
-        }
-
-        foreach ($postIds as $postId) {
-            if (get_post_type($postId) != $this->meta_box['post_type']) {
-                continue;
-            }
-            foreach ($this->meta_box['fields'] as $field) {
-                if (empty($field['show_column']) || $field['show_column'] !== true) {
-                    continue;
-                }
-                $value = (!empty($_POST[$field['key']])) ? $_POST[$field['key']] : null;
-                $this->_saveMeta($postId, $value, $field);
-            }
-        }
     }
 }

@@ -179,13 +179,17 @@ class SheetBase extends Base
      */
     protected function getByV20Id($id)
     {
+        // Oldest match wins so later sheets carrying the same legacy ID cannot take over its shortcodes
         $query = new WP_Query(
             array(
                 'post_type'      => self::POST_TYPE,
                 'meta_key'       => 'dlssus_id_v2_0',
                 'meta_value'     => $id,
-                'post_status'    => 'all',
-                'posts_per_page' => -1,
+                'post_status'    => 'any',
+                'orderby'        => 'ID',
+                'order'          => 'ASC',
+                'posts_per_page' => 1,
+                'no_found_rows'  => true,
             )
         );
 
@@ -290,7 +294,7 @@ class SheetBase extends Base
     }
 
     /**
-     * Copy a sheet and all tasks to a new sheet for editing
+     * Copy a sheet and all tasks to a new draft sheet for editing
      *
      * @return int|WP_Error new sheet id
      */
@@ -300,6 +304,7 @@ class SheetBase extends Base
         $sheetArray = $this->objectToArray($this->getData());
         $this->cleanBeforeCopy($sheetArray);
         $sheetArray['post_title'] .= esc_html__(' (Copy)', 'sign-up-sheets');
+        $sheetArray['post_status'] = 'draft';
 
         // Copy sheet
         $newSheetId = wp_insert_post($sheetArray, true);
@@ -346,15 +351,39 @@ class SheetBase extends Base
     }
 
     /**
-     * Copy post custom meta from one post to another
+     * Copy post custom meta from one post to another, skipping keys tied to the original post
      *
      * @param int $origPostId Origin post ID
      * @param int $destPostId Destination post ID
      */
     private function copyPostMeta($origPostId, $destPostId)
     {
+        $excludedKeys = array(
+            Id::PREFIX . '_id_v2_0', // legacy migration ID, must stay unique to the migrated post
+            'fdsus_last_autoclear',
+            '_edit_lock',
+            '_edit_last',
+            '_wp_old_slug',
+            '_wp_old_date',
+        );
+
+        /**
+         * Filter meta keys that are not copied when a sheet (and its tasks) is copied
+         *
+         * @param string[] $excludedKeys
+         * @param int      $origPostId
+         * @param int      $destPostId
+         *
+         * @return string[]
+         * @since 2.4.1
+         */
+        $excludedKeys = (array)apply_filters('fdsus_copy_sheet_excluded_meta_keys', $excludedKeys, $origPostId, $destPostId);
+
         $metaFields = get_post_custom($origPostId);
         foreach ($metaFields as $key => $values) {
+            if (in_array($key, $excludedKeys, true)) {
+                continue;
+            }
             foreach ($values as $value) {
                 update_post_meta($destPostId, $key, $value);
             }
@@ -370,6 +399,7 @@ class SheetBase extends Base
     {
         if (is_object($obj)) {
             unset($obj->ID);
+            unset($obj->guid);
             unset($obj->post_author);
             unset($obj->post_date);
             unset($obj->post_date_gmt);
@@ -377,6 +407,7 @@ class SheetBase extends Base
             unset($obj->post_modified_gmt);
         } elseif (is_array($obj)) {
             unset($obj['ID']);
+            unset($obj['guid']);
             unset($obj['post_author']);
             unset($obj['post_date']);
             unset($obj['post_date_gmt']);

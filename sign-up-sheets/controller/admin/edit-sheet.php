@@ -43,8 +43,8 @@ class EditSheet
 
         $check = true;
 
-        $sanitizedTitle = wp_kses_post($v['title']);
-        $attributeSafeTitle = htmlspecialchars($sanitizedTitle, ENT_QUOTES, 'UTF-8');
+        // esc_attr() leaves existing entities alone, so a title stored as "&amp;" shows as "&"
+        $attributeSafeTitle = esc_attr(wp_kses_post($v['title']));
 
         echo '<tr class="dlsmb-repeater-dlssus_tasks-row dls-sus-task-header-row" id="dlsmb-repeater-dlssus_tasks-row-' . (int)$i . '"><td colspan="99">
             <input name="dlssus_tasks[' . (int)$i . '][title]" value="' . $attributeSafeTitle . '" type="text">

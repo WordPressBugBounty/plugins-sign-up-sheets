@@ -10,7 +10,7 @@
  * @subpackage  Sign_Up_Sheets
  * @see         https://www.fetchdesigns.com/sign-up-sheets-pro-overriding-templates-in-your-theme/
  * @since       2.4.0 (plugin version)
- * @version     1.0.0 (template file version)
+ * @version     1.0.1 (template file version)
  */
 
 if (!defined('ABSPATH')) {
@@ -51,7 +51,7 @@ wp_enqueue_style(\FDSUS\Id::PREFIX . '-style');
         <?php if (!empty($tone)) : ?>
             <?php fdsus_notice($tone, $message); ?>
         <?php else : ?>
-            <p><?php echo $message; ?></p>
+            <p><?php echo wp_kses_post($message); ?></p>
         <?php endif; ?>
     <?php endif; ?>
     <?php foreach ((array) $actions as $action) : ?>

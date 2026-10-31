@@ -9,7 +9,7 @@
  * @subpackage  Sign_Up_Sheets
  * @see         https://www.fetchdesigns.com/sign-up-sheets-pro-overriding-templates-in-your-theme/
  * @since       2.2.11 (plugin version)
- * @version     1.0.0 (template file version)
+ * @version     1.0.1 (template file version)
  */
 
 if (!defined('ABSPATH')) {
@@ -17,9 +17,7 @@ if (!defined('ABSPATH')) {
 }
 
 /** @var array $args */
-/** @var FDSUS\Model\Sheet $sheet */
-/** @var string $signup_titles_str */
-extract($args);
+$signup_titles_str = isset($args['signup_titles_str']) ? (string)$args['signup_titles_str'] : '';
 
 if (!is_admin()) : ?>
     <h3><?php esc_html_e('Sign-up below', 'sign-up-sheets'); ?></h3>

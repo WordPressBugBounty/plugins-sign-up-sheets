@@ -97,18 +97,13 @@ class Notice
     /**
      * Get singleton instance
      *
-     * @param array $args
+     * @param array $args Optional keys: 'frontendFilter' (string), 'outputLimit' (int)
      * @return Notice|null
      */
     public static function instance($args = array())
     {
-        extract($args);
-
-        /**
-         * Variables potentially extracted from $args:
-         * @var string $frontendFilter
-         * @var string $outputLimit
-         */
+        $frontendFilter = isset($args['frontendFilter']) ? (string)$args['frontendFilter'] : '';
+        $outputLimit = isset($args['outputLimit']) ? $args['outputLimit'] : null;
 
         if (!empty($frontendFilter)) {
             self::$frontendFilter = $frontendFilter;

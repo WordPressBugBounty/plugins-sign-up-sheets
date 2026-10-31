@@ -12,11 +12,29 @@ It is recommended that you update the main class name from `DLS_Meta_Boxes` to s
 
 == Changelog ==
 
+= 2.0.0 =
+* [Breaking Change] Removed the field types, hooks and AJAX handlers listed below. Code that registers these field types or uses these hooks must be updated or will no longer work.
+* Removed the unused `show_column` admin column, quick edit and bulk edit support, including the `dlsmb_save_bulk_edit` AJAX handler
+* Removed the unused `image` field type, its `dlsmb_image_data` AJAX handler and the media library tab filter
+* Removed the unused Google Maps `map` field type, `addMapJs()` and `assets/google-map.js`
+* Removed the bundled jQuery UI datepicker fallback since core always registers it
+* Removed the unused `timepicker` and `datetimepicker` field types and the bundled jQuery Timepicker Addon, along with the `dlsmb_timepicker_args` and `dlsmb_datetimepicker_args` filters
+
 = 1.1.1 =
 * Fixed checkbox meta deletion on save_post to check if meta exists in database first, preventing deletion during programmatic post creation with meta_input
+* Hardened the bulk edit AJAX handler with nonce verification and capability checks
+* Hardened `capturePreviewMetaToTransient()` with nonce verification and an `edit_post` capability check, preventing unauthenticated preview transient poisoning
+* Escaped select/multiselect field output (`data-placeholder` attribute and option values/labels) in `_displayInput()` to prevent stored XSS
+* Escaped remaining field label and option output in `_displayField()`/`_displayInput()`
+* Updated assets to use filetime rather than version to prevent caching issues
 
-= 1.1 =
-* ?
+= 1.1.0 =
+* Added transient-based Preview support
+* Added `show_when` field option for conditional visibility
+* Added `initial_value` field option to pre-populate fields with no saved value
+* Replaced Chosen jQuery library with Tom Select for multiselect fields
+* Fixed taxonomy tab toggle ("All" / "Most Used")
+* Applied PSR-12 formatting and PHPStan compliance cleanup
 
 = 1.0.0.5 =
 * Fixed multiselect and checkboxes in_array to check in strict mode to prevent values like "0" from causing issues
