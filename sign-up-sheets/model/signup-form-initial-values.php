@@ -82,6 +82,13 @@ class SignupFormInitialValues
         /**
          * Filter for initial values of sign-up form fields
          *
+         * Values are not guaranteed to be escaped. Core fields are bracket-encoded after this filter runs, but
+         * callbacks that add or read other keys must escape (esc_attr/esc_html) and encode square brackets
+         * (e.g. Id::encodeShortcodeBrackets()) wherever they print a value, since the sign-up form output can
+         * pass through the_content shortcode processing.
+         *
+         * The $formPost argument is already unslashed, so callbacks must not call wp_unslash() on it again.
+         *
          * @param array        $initial
          * @param SheetModel   $sheet
          * @param TaskModel    $task
@@ -106,6 +113,13 @@ class SignupFormInitialValues
                 if (empty($initial['email'])) {
                     $initial['email'] = $currentUser->user_email;
                 }
+            }
+        }
+
+        // Single encoding point for the core fields, after every source (record, POST, filters, profile)
+        foreach (array('firstname', 'lastname', 'email', 'phone', 'address', 'city', 'state', 'zip') as $key) {
+            if (isset($initial[$key]) && is_string($initial[$key])) {
+                $initial[$key] = Id::encodeShortcodeBrackets($initial[$key]);
             }
         }
 

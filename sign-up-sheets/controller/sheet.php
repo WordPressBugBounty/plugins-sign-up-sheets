@@ -27,6 +27,16 @@ use wpdb;
 
 class Sheet extends PostTypeBase
 {
+    /**
+     * `the_content` priority for appending the sign-up table to a sheet's content
+     *
+     * Must stay above core's do_shortcode (11) so sign-up data rendered in the table is never parsed as
+     * shortcode syntax. 12 matches wp_filter_content_tags, which core also runs after do_shortcode.
+     * The Gutenberg block renders earlier (do_blocks, 9), so its output is still scanned by do_shortcode
+     * and relies on each printed value being bracket encoded.
+     */
+    public const THE_CONTENT_PRIORITY = 12;
+
     /** @var string[]  */
     public $bodyClasses = array('');
 
@@ -43,7 +53,7 @@ class Sheet extends PostTypeBase
         add_filter('dlsmb_update_post_metadata', array(&$this, 'processTasks'), 10, 4);
         add_filter('posts_join', array(&$this, 'modifyCollectionJoin'), 10, 2);
         add_action('posts_where', array(&$this, 'modifyCollectionWhere'), 10, 2);
-        add_filter('the_content', array(&$this, 'modifyTheContent'));
+        add_filter('the_content', array(&$this, 'modifyTheContent'), self::THE_CONTENT_PRIORITY);
         add_filter('next_post_link', array(&$this, 'maybeHidePostNavigationLink'));
         add_filter('previous_post_link', array(&$this, 'maybeHidePostNavigationLink'));
         add_action('gdlr_core_print_page_builder', array(&$this, 'goodlayersWorkaround'), 10, 0);
@@ -398,6 +408,9 @@ class Sheet extends PostTypeBase
 
     /**
      * Modify the content
+     *
+     * Runs at THE_CONTENT_PRIORITY, after core's wpautop and do_shortcode. The sheet's own content is
+     * already processed by then and the appended markup is not reformatted or scanned for shortcodes.
      *
      * @param $content
      *

@@ -4,7 +4,7 @@
 Plugin Name: Sign-up Sheets
 Plugin URI: https://www.fetchdesigns.com/sign-up-sheets-wordpress-plugin/
 Description: Create online sign-up sheets for volunteers, events, and group scheduling.
-Version: 2.4.1
+Version: 2.4.2
 Requires PHP: 7.2
 Requires at least: 6.0
 Author: Fetch Designs

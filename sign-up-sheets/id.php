@@ -68,6 +68,22 @@ if (!class_exists('\\' . __NAMESPACE__ . '\Id')) :
         }
 
         /**
+         * Encode square brackets in already-escaped HTML so user-supplied text can never be parsed as
+         * shortcode syntax by a later the_content filter
+         *
+         * Uses hex entities because core's shortcode handling rewrites and restores the decimal ones (&#91;
+         * and &#93;), which does not hold up when output is parsed more than once (e.g. block embeds).
+         *
+         * @param string $html Escaped output
+         *
+         * @return string
+         */
+        public static function encodeShortcodeBrackets($html): string
+        {
+            return str_replace(array('[', ']'), array('&#x5B;', '&#x5D;'), (string)$html);
+        }
+
+        /**
          * Cache-busting version for a bundled asset, based on its filemtime instead of a hardcoded
          * plugin version that only changes on release (which leaves stale assets cached in dev).
          *

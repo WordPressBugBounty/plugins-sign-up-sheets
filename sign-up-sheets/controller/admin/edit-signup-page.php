@@ -118,7 +118,7 @@ class EditSignupPage extends PageBase
         <div id="post-body-content" style="position: relative;">
 
             <?php
-            $initial = new SignupFormInitialValues($sheet, $task, $signup, $_POST);
+            $initial = new SignupFormInitialValues($sheet, $task, $signup, wp_unslash($_POST));
             $initialArray = $initial->get();
             $initialArray['user_id'] = isset($signup->dlssus_user_id) ? $signup->dlssus_user_id : '';
             $states = new StatesModel();

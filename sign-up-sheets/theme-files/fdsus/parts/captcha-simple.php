@@ -36,8 +36,7 @@ $token = $challenge['token'];
         <span class="dls-sus-required-icon">*</span>
     </label>
     <input type="text" id="spam_check" class="spam_check" name="spam_check" size="4"
-           required aria-required="true"
-           value="<?php echo esc_attr(isset($_POST['spam_check']) ? $_POST['spam_check'] : ''); ?>"/>
+           required aria-required="true" value=""/>
     <input type="hidden" name="spam_check_token" value="<?php echo esc_attr($token); ?>"/>
 </p>
 <?php

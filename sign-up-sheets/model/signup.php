@@ -200,15 +200,15 @@ class Signup extends SignupParent
                     foreach ($value as $v) {
                         $msg .= sprintf(
                             '<input type="hidden" name="%s[]" value="%s" />',
-                            esc_attr($key),
-                            esc_attr($v)
+                            Id::encodeShortcodeBrackets(esc_attr($key)),
+                            Id::encodeShortcodeBrackets(esc_attr($v))
                         ) . PHP_EOL;
                     }
                 } else {
                     $msg .= sprintf(
                         '<input type="hidden" name="%s" value="%s" />',
-                        esc_attr($key),
-                        esc_attr($value)
+                        Id::encodeShortcodeBrackets(esc_attr($key)),
+                        Id::encodeShortcodeBrackets(esc_attr($value))
                     ) . PHP_EOL;
                 }
             }

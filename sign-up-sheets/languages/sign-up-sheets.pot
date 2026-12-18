@@ -2,14 +2,14 @@
 # This file is distributed under the GPL2.
 msgid ""
 msgstr ""
-"Project-Id-Version: Sign-up Sheets 2.4.1\n"
+"Project-Id-Version: Sign-up Sheets 2.4.2\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/sign-up-sheets\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-10-31T14:30:57+00:00\n"
+"POT-Creation-Date: 2026-12-18T02:28:42+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: sign-up-sheets\n"
@@ -162,7 +162,7 @@ msgid "You do not have sufficient permissions to add sign-ups."
 msgstr ""
 
 #: controller/admin/edit-signup-page.php:111
-#: controller/task-table.php:595
+#: controller/task-table.php:599
 msgid "Add Sign-up"
 msgstr ""
 
@@ -181,7 +181,7 @@ msgstr ""
 #: controller/admin/edit-signup-page.php:158
 #: controller/admin/manage-signups.php:90
 #: controller/mail.php:191
-#: controller/sheet.php:422
+#: controller/sheet.php:435
 #: model/meta-boxes.php:46
 #: theme-files/fdsus/sheet-list.php:38
 #: build/index.js:1
@@ -732,7 +732,7 @@ msgid "Add New"
 msgstr ""
 
 #: controller/post-type-base.php:104
-#: controller/task-table.php:484
+#: controller/task-table.php:488
 msgid "Edit"
 msgstr ""
 
@@ -892,24 +892,24 @@ msgstr ""
 msgid "You must be logged in to view your sign-ups."
 msgstr ""
 
-#: controller/sheet.php:185
+#: controller/sheet.php:195
 msgid "You are not authorized to modify this task."
 msgstr ""
 
 #. translators: %1$s is replaced with task name, %2$d is replaced with the current number of signups on that task, %3$s is replaced with "person" or "people" depending on the number of signups
-#: controller/sheet.php:219
+#: controller/sheet.php:229
 #, php-format
 msgid "The number of spots for task \"%1$s\" cannot be set below %2$d because it currently has %2$d %3$s signed up. Please clear some spots first before updating this task."
 msgstr ""
 
 #. translators: %1$s is replaced with task name, %2$d is replaced with the current number of signups on that task, %3$s is replaced with "person" or "people" depending on the number of signups
-#: controller/sheet.php:244
+#: controller/sheet.php:254
 #, php-format
 msgid "The task \"%1$s\" cannot be removed because it has %2$d %3$s signed up.  Please clear all spots first before removing this task."
 msgstr ""
 
 #. translators: %s is replaced with the task title
-#: controller/sheet.php:534
+#: controller/sheet.php:547
 #, php-format
 msgid "You have been signed up for %s!"
 msgstr ""
@@ -935,56 +935,56 @@ msgid "#%d:"
 msgstr ""
 
 #. translators: %s is replaced with the index of the spot within the current task
-#: controller/task-table.php:465
+#: controller/task-table.php:469
 #, php-format
 msgid "Select spot #%s to clear"
 msgstr ""
 
-#: controller/task-table.php:475
+#: controller/task-table.php:479
 msgid "Clear Spot Now"
 msgstr ""
 
-#: controller/task-table.php:476
+#: controller/task-table.php:480
 msgid "This will permanently remove this sign-up."
 msgstr ""
 
-#: controller/task-table.php:496
+#: controller/task-table.php:500
 msgid "Additional Details"
 msgstr ""
 
-#: controller/task-table.php:503
+#: controller/task-table.php:507
 msgid "Added"
 msgstr ""
 
-#: controller/task-table.php:504
+#: controller/task-table.php:508
 msgid "Updated"
 msgstr ""
 
-#: controller/task-table.php:505
+#: controller/task-table.php:509
 msgid "Linked user"
 msgstr ""
 
-#: controller/task-table.php:591
+#: controller/task-table.php:595
 msgid "(empty)"
 msgstr ""
 
-#: controller/task-table.php:601
+#: controller/task-table.php:605
 msgid " - sign-ups closed"
 msgstr ""
 
-#: controller/task-table.php:638
+#: controller/task-table.php:642
 msgid "Clear Selected"
 msgstr ""
 
-#: controller/task-table.php:655
+#: controller/task-table.php:659
 msgid "No tasks were found."
 msgstr ""
 
-#: controller/task-table.php:748
+#: controller/task-table.php:752
 msgid "Please select at least one sign-up"
 msgstr ""
 
-#: controller/task-table.php:752
+#: controller/task-table.php:756
 msgid "This will permanently remove all selected sign-ups."
 msgstr ""
 

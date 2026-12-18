@@ -379,9 +379,9 @@ class TaskTable extends Base
 
                         // Spot Number and Name
                         if ($this->config['displayAll']) {
-                            $name = esc_html($signup->dlssus_firstname . ' ' . $signup->dlssus_lastname);
+                            $name = fdsus_esc_html($signup->dlssus_firstname . ' ' . $signup->dlssus_lastname);
                         } else {
-                            $name = esc_html($signup->dlssus_firstname . ' ' . substr($signup->dlssus_lastname, 0, 1)) . '.';
+                            $name = fdsus_esc_html($signup->dlssus_firstname . ' ' . substr($signup->dlssus_lastname, 0, 1)) . '.';
                         }
 
                         // Wrap name in span
@@ -410,17 +410,21 @@ class TaskTable extends Base
                         $this->table->addRowCell('auto', 'name', $cellValue);
 
                         if ($this->config['displayAll']) {
+                            $detailCells = array();
                             if ($this->sheet->showEmail()) {
-                                $this->table->addRowCell('auto', 'email', esc_html($signup->dlssus_email));
+                                $detailCells['email'] = $signup->dlssus_email;
                             }
                             if ($this->sheet->showPhone()) {
-                                $this->table->addRowCell('auto', 'phone', esc_html($signup->dlssus_phone));
+                                $detailCells['phone'] = $signup->dlssus_phone;
                             }
                             if ($this->sheet->showAddress()) {
-                                $this->table->addRowCell('auto', 'address', esc_html($signup->dlssus_address));
-                                $this->table->addRowCell('auto', 'city', esc_html($signup->dlssus_city));
-                                $this->table->addRowCell('auto', 'state', esc_html($signup->dlssus_state));
-                                $this->table->addRowCell('auto', 'zip', esc_html($signup->dlssus_zip));
+                                $detailCells['address'] = $signup->dlssus_address;
+                                $detailCells['city'] = $signup->dlssus_city;
+                                $detailCells['state'] = $signup->dlssus_state;
+                                $detailCells['zip'] = $signup->dlssus_zip;
+                            }
+                            foreach ($detailCells as $cellKey => $detailValue) {
+                                $this->table->addRowCell('auto', $cellKey, fdsus_esc_html($detailValue));
                             }
                         }
 

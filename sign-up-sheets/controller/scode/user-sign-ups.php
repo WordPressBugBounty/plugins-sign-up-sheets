@@ -148,7 +148,7 @@ class UserSignUps extends Base
             }
 
             if ($sheet->showAddress()) {
-                $row['signup_additional']['phone'] = array(
+                $row['signup_additional']['address'] = array(
                     'label' => __('Address', 'sign-up-sheets'),
                     'value' => $signup->dlssus_address . ', ' . $signup->dlssus_city . ', ' . $signup->dlssus_state
                         . ' ' . $signup->dlssus_zip,
@@ -168,7 +168,7 @@ class UserSignUps extends Base
              */
             $row = apply_filters('fdsus_scode_user_sign_ups_row', $row, $sheet, $task, $signup);
 
-            $rows[] = $row;
+            $rows[] = $this->encodeRowShortcodeBrackets($row);
         }
 
         ob_start();
@@ -180,5 +180,36 @@ class UserSignUps extends Base
         $this->locateTemplate('fdsus/user_sign_ups.php', true, false, $args);
 
         return ob_get_clean();
+    }
+
+    /**
+     * Encode square brackets in the displayed row values so sign-up data is never parsed as shortcode
+     * syntax by a later filter. Done once here, after the row filter, so templates (including theme
+     * overrides) can keep using esc_html(), which leaves the encoded entities as they are.
+     *
+     * @param array $row
+     *
+     * @return array
+     */
+    protected function encodeRowShortcodeBrackets($row)
+    {
+        foreach (array('firstname', 'lastname') as $key) {
+            if (isset($row[$key]) && is_string($row[$key])) {
+                $row[$key] = Id::encodeShortcodeBrackets($row[$key]);
+            }
+        }
+
+        foreach (array('task_additional', 'signup_additional') as $group) {
+            if (empty($row[$group]) || !is_array($row[$group])) {
+                continue;
+            }
+            foreach ($row[$group] as $key => $additional) {
+                if (is_array($additional) && isset($additional['value']) && is_string($additional['value'])) {
+                    $row[$group][$key]['value'] = Id::encodeShortcodeBrackets($additional['value']);
+                }
+            }
+        }
+
+        return $row;
     }
 }

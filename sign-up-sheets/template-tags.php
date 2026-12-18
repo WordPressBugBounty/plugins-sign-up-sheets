@@ -98,6 +98,25 @@ if (!function_exists('fdsus_notice')) {
     }
 }
 
+if (!function_exists('fdsus_esc_html')) {
+    /**
+     * Escape a value for HTML output and encode its square brackets so sign-up data can never be
+     * parsed as shortcode syntax by a later filter. Use in place of esc_html() when printing
+     * sign-up data in places that may be re-filtered (e.g. page builders running do_shortcode()
+     * over final output).
+     *
+     * @since 2.4.2
+     *
+     * @param mixed $value
+     *
+     * @return string
+     */
+    function fdsus_esc_html($value)
+    {
+        return Id::encodeShortcodeBrackets(esc_html((string)$value));
+    }
+}
+
 if (!function_exists('dlssus_has_sheet_date')) {
     /**
      * Does sheet have a sheet date set?

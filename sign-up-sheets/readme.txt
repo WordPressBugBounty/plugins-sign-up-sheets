@@ -1,8 +1,8 @@
 === Sign-up Sheets ===
 Contributors: fetchdesigns
 Tags: sign up, volunteer, non-profit, signup, sign-up
-Tested up to: 7.1
-Stable tag: 2.4.1
+Tested up to: 7.2
+Stable tag: 2.4.2
 License: GPLv2 or later
 
 Create online sign-up sheets for volunteers, events, and group scheduling.
@@ -103,6 +103,12 @@ You can report security bugs through the Patchstack Vulnerability Disclosure Pro
 
 
 == Changelog ==
+
+= 2.4.2 | 2026-12-17 =
+* Hardened output escaping of sign-up details on public sheet pages and sign-up forms. [Security]
+* Hardened handling of the anti-spam field on sign-up forms. [Security]
+* Fixed backslashes being added before apostrophes and quotes in the admin Edit Sign-up form fields when the form is shown again after a submission error.
+* Fixed the [user_sign_ups] shortcode hiding the phone number when the address is also shown.
 
 = 2.4.1 | 2026-10-31 =
 * Fixed saving a sheet after adding a header row failing with a "You are not authorized to modify this task." notice.
