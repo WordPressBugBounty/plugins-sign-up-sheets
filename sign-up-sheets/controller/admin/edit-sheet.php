@@ -45,9 +45,11 @@ class EditSheet
 
         // esc_attr() leaves existing entities alone, so a title stored as "&amp;" shows as "&"
         $attributeSafeTitle = esc_attr(wp_kses_post($v['title']));
+        $titleId = 'dlsmb-field-text-dlssus_tasks-' . (int)$i . '-title';
 
         echo '<tr class="dlsmb-repeater-dlssus_tasks-row dls-sus-task-header-row" id="dlsmb-repeater-dlssus_tasks-row-' . (int)$i . '"><td colspan="99">
-            <input name="dlssus_tasks[' . (int)$i . '][title]" value="' . $attributeSafeTitle . '" type="text">
+            <label for="' . $titleId . '" class="dlsmb-main-label">' . esc_html__('Header', 'sign-up-sheets') . '</label>
+            <input name="dlssus_tasks[' . (int)$i . '][title]" id="' . $titleId . '" value="' . $attributeSafeTitle . '" type="text">
             <input name="dlssus_tasks[' . (int)$i . '][task_row_type]" value="header" type="hidden">
             <input name="dlssus_tasks[' . (int)$i . '][id]" value="' . esc_attr($v['id']) . '" type="hidden">
             <a href="#" class="dlsmb-icon dlsmb-js-remove" title="Delete Row"><i class="dashicons dashicons-trash"></i></a>
@@ -105,7 +107,6 @@ class EditSheet
         if (!empty($tasks)) {
             $i = 0;
             foreach ($tasks as $task) {
-                $task = new TaskModel($task->ID);
                 $taskFields = array(
                     'title' => $task->post_title,
                     'sort'  => $i,

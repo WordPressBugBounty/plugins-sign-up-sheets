@@ -18,7 +18,6 @@ use FDSUS\Model\Data;
 use FDSUS\Model\Settings;
 use FDSUS\Model\Sheet as SheetModel;
 use FDSUS\Model\Signup as SignupModel;
-use FDSUS\Model\SignupCollection as SignupCollection;
 use FDSUS\Model\Task as TaskModel;
 use WP_Query;
 
@@ -48,7 +47,6 @@ class Admin
         add_action('admin_init', array(&$this, 'maybeProcessSheetCopy'), 11);
         add_action('admin_enqueue_scripts', array(&$this, 'add_scripts'), 999);
         add_action('admin_notices', array(&$this, 'admin_notices'), 99999);
-        add_action('deleted_post', array(&$this, 'cleanupSheetDeletion'), 10, 2);
         add_action('manage_' . SheetModel::POST_TYPE . '_posts_custom_column', array(&$this, 'addSheetsColumns'), 10, 2);
         add_action('admin_init', array(&$this, 'checkMigrateStatus'), 0);
         add_action('pre_get_posts', array(&$this, 'orderbyTaskDate'));
@@ -345,13 +343,15 @@ class Admin
     {
         if ($post->post_type == SheetModel::POST_TYPE) {
             if ($post->post_status != 'trash') {
+                $sheetCaps = new Capabilities(SheetModel::POST_TYPE);
                 $actions['fdsus-manage'] = sprintf(
                     '<a href="%s" title="" rel="permalink">%s</a>',
                     esc_url(Settings::getManageSignupsPageUrl($post->ID)),
-                    esc_html__('Manage Sign-ups', 'sign-up-sheets')
+                    current_user_can($sheetCaps->get('edit_others_posts'))
+                        ? esc_html__('Manage Sign-ups', 'sign-up-sheets')
+                        : esc_html__('View Sign-ups', 'sign-up-sheets')
                 );
 
-                $sheetCaps = new Capabilities(SheetModel::POST_TYPE);
                 if (current_user_can($sheetCaps->get('create_posts'))) {
                     $actions['fdsus-copysheet'] = sprintf(
                         '<a href="%s" title="" rel="permalink">%s</a>',
@@ -459,45 +459,6 @@ class Admin
         array_unshift($links, $settingsLink);
 
         return $links;
-    }
-
-    /**
-     * Cleanup orphaned signups and tasks after permanently deleting a sheet
-     *
-     * @param $postId
-     */
-    public function cleanupSheetDeletion($postId, $post)
-    {
-        global $post_type;
-
-        switch ($post_type) {
-            case SheetModel::POST_TYPE:
-                $sheet = new SheetModel($post);
-                $tasks = $sheet->getTasks();
-                if (!empty($tasks)) {
-                    // Fetch signups for all of this sheet's tasks in one
-                    // query instead of one query per task.
-                    $signupCollection = new SignupCollection();
-                    $signups = $signupCollection->getByTasks($tasks);
-                    foreach ($signups as $signup) {
-                        $signup->delete(0, false);
-                    }
-                    foreach ($tasks as $task) {
-                        $task->delete();
-                    }
-                }
-                break;
-
-            case TaskModel::POST_TYPE:
-                $signupCollection = new SignupCollection();
-                $signups = $signupCollection->getByTask($postId);
-                foreach ($signups as $signup) {
-                    $signup->delete(0, false);
-                }
-                $taskModel = new TaskModel();
-                $taskModel->delete($postId);
-                break;
-        }
     }
 
     /**

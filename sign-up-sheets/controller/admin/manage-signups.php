@@ -16,7 +16,6 @@ use FDSUS\Lib\Dls\Notice;
 use FDSUS\Model\Capabilities;
 use FDSUS\Model\Settings;
 use FDSUS\Model\Sheet as SheetModel;
-use FDSUS\Model\Signup as SignupModel;
 use WP_Post;
 
 class ManageSignups extends PageBase
@@ -40,13 +39,11 @@ class ManageSignups extends PageBase
      */
     public function menu()
     {
-        $signupCaps = new Capabilities(SignupModel::POST_TYPE);
-
         add_submenu_page(
             $this->parentMenuSlug,
             esc_html($this->getPageTitle()),
             '',
-            $signupCaps->get('edit_posts'),
+            Capabilities::getViewSignupsMenuCap(),
             $this->menuSlug,
             array(&$this, 'page')
         );
@@ -68,7 +65,7 @@ class ManageSignups extends PageBase
             wp_die(esc_html__('No sign-up sheet found.', 'sign-up-sheets'));
         }
 
-        if (!current_user_can($sheetCaps->get('edit_post'), $sheet->ID)) {
+        if (!Capabilities::currentUserCanViewSignups($sheet->ID)) {
             wp_die(esc_html__('You do not have sufficient permissions to access this page.', 'sign-up-sheets'));
         }
         ?>
@@ -163,7 +160,7 @@ class ManageSignups extends PageBase
             return;
         }
 
-        // Same sheet-level gate as page(); deleteSignups() still checks each sign-up
+        // Viewing is not enough to clear; deleteSignups() still checks each sign-up
         $sheetCaps = new Capabilities(SheetModel::POST_TYPE);
         if (!current_user_can($sheetCaps->get('edit_post'), $sheet->ID)) {
             Notice::add(

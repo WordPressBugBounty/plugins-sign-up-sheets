@@ -2,7 +2,7 @@
 Contributors: fetchdesigns
 Tags: sign up, volunteer, non-profit, signup, sign-up
 Tested up to: 7.2
-Stable tag: 2.4.2
+Stable tag: 2.4.3
 License: GPLv2 or later
 
 Create online sign-up sheets for volunteers, events, and group scheduling.
@@ -104,6 +104,22 @@ You can report security bugs through the Patchstack Vulnerability Disclosure Pro
 
 == Changelog ==
 
+= 2.4.3 | 2026-12-27 =
+* Updated Yoast SEO compatibility to stop indexing individual tasks, making large sheets faster to copy.
+* Fixed the Sign-up Sheet Viewer role not being able to open the sheet list, view sign-ups, or export them to CSV.
+* Fixed tasks with sign-ups being deleted when their title is cleared, which left the sign-ups without a task.
+* Fixed the success message not showing after signing up on a page that uses the Sign-up Sheets block.
+* Fixed slow copying and saving of sheets with a large number of tasks.
+* Fixed copying a sheet changing or losing some sheet and task data, such as multiple-value fields and text containing backslashes.
+* Fixed the [user_sign_ups] shortcode causing a fatal error when a user has a sign-up on a task whose sheet no longer exists.
+* Fixed tasks and sign-ups being left behind when a sheet is deleted outside the admin, such as by the scheduled trash cleanup or WP-CLI.
+* Fixed the "Sign up" cell in sheet tables spanning too many columns when all sign-up data is displayed.
+* Fixed task and header row fields not being labeled on small screens when editing a sheet in the admin.
+* Fixed duplicate form IDs when more than one sign-up sheet is displayed on the same page.
+* Hardened output handling in the Sign-up Sheets block. [Security]
+* Hardened handling of pre-filled values on sign-up forms. [Security]
+* Hardened redirect handling after submitting a sign-up. [Security]
+
 = 2.4.2 | 2026-12-17 =
 * Hardened output escaping of sign-up details on public sheet pages and sign-up forms. [Security]
 * Hardened handling of the anti-spam field on sign-up forms. [Security]
@@ -185,6 +201,9 @@ For the changelog of earlier versions, please see `changelog.txt`.
 
 
 == Upgrade Notice ==
+
+= 2.4.3 =
+Contains multiple security hardening fixes and prevents tasks with sign-ups from being deleted when their title is cleared. Update is strongly recommended.
 
 = 2.4.0 =
 Contains multiple security hardening fixes. Update is strongly recommended.

@@ -198,10 +198,13 @@ class Export
                 wp_die(esc_html__('No sign-up sheet found.', 'sign-up-sheets'));
             }
 
-            if (!current_user_can($sheetCaps->get('edit_post'), $sheet->ID)) {
+            if (!Capabilities::currentUserCanViewSignups($sheet->ID)) {
                 wp_die(esc_html__('You do not have sufficient permissions to export this sheet.', 'sign-up-sheets'));
             }
-        } elseif (!current_user_can($sheetCaps->get('edit_others_posts'))) {
+        } elseif (
+            !current_user_can($sheetCaps->get('edit_others_posts'))
+            && !Capabilities::currentUserCanViewAllSignups()
+        ) {
             wp_die(esc_html__('You do not have sufficient permissions to export all sheets.', 'sign-up-sheets'));
         }
 

@@ -46,6 +46,12 @@ class TaskTable extends Base
     /** @var Capabilities */
     protected $signupCaps;
 
+    /** @var int number of table forms given an ID during this request */
+    protected static $formCount = 0;
+
+    /** @var string|null */
+    protected $formId;
+
     /**
      * TaskTable constructor.
      *
@@ -163,7 +169,6 @@ class TaskTable extends Base
     {
         // Remaining empty spots
         if ($this->config['displayAll'] && !$this->config['isFullCompact']) {
-            $this->config['emptySignupColspan'] += 6;
             if ($this->sheet->showEmail()) {
                 $this->config['emptySignupColspan']++;
             }
@@ -389,6 +394,12 @@ class TaskTable extends Base
 
                         /**
                          * Filter for signup name
+                         *
+                         * The incoming name is already escaped, and it is not escaped again after this filter runs.
+                         * Callbacks that print sign-up data (e.g. from $signup fields or its user) must escape it
+                         * with fdsus_esc_html(), which also encodes square brackets, since the output can be
+                         * rescanned for shortcodes (e.g. block embeds, page builders). Apply it to the data only,
+                         * not to the whole returned markup, so intentional brackets in callback markup are kept.
                          *
                          * @param string      $name
                          * @param SheetModel  $sheet
@@ -629,7 +640,29 @@ class TaskTable extends Base
     }
 
     /**
-     * Get "Clear Selected" button HTML (links to sus_form via form attribute)
+     * Get this table's form ID, unique per page
+     *
+     * The first form keeps the plain "sus_form" so existing custom CSS/JS still matches it.
+     *
+     * @return string
+     */
+    public function getFormId()
+    {
+        // Head and excerpt renders (SEO plugins, etc) are not displayed, so they must not use up an ID
+        if (doing_action('wp_head') || doing_filter('get_the_excerpt')) {
+            return 'sus_form';
+        }
+
+        if ($this->formId === null) {
+            self::$formCount++;
+            $this->formId = self::$formCount === 1 ? 'sus_form' : 'sus_form-' . self::$formCount;
+        }
+
+        return $this->formId;
+    }
+
+    /**
+     * Get "Clear Selected" button HTML (links to the task table form via form attribute)
      *
      * @return string
      */
@@ -638,7 +671,7 @@ class TaskTable extends Base
         if (!is_admin() || !current_user_can($this->signupCaps->get('delete_others_posts'))) {
             return '';
         }
-        return '<button type="submit" form="sus_form" name="action" value="clear" class="button">'
+        return '<button type="submit" form="' . esc_attr($this->getFormId()) . '" name="action" value="clear" class="button">'
             . esc_html__('Clear Selected', 'sign-up-sheets')
             . '</button>';
     }
@@ -676,14 +709,14 @@ class TaskTable extends Base
         // Form URL
         $formUrl = add_query_arg(
             array('task_id' => $this->tasks[key($this->tasks)]->ID),
-            remove_query_arg(array('action', 'status', 'tasks', 'signups', 'notice'))
+            (string)fdsus_request_url(array('action', 'status', 'tasks', 'signups', 'notice'))
         );
 
         // Build Table
         ?>
         <?php $clearSelectedBtn = $this->getClearSelectedButton(); ?>
         <?php if (!$emailSimplified) :
-            ?><form action="<?php echo esc_url($formUrl); ?>" method="<?php echo is_admin() ? 'post' : 'get' ?>" id="sus_form" class="fdsus-form"><?php
+            ?><form action="<?php echo fdsus_esc_url($formUrl); ?>" method="<?php echo is_admin() ? 'post' : 'get' ?>" id="<?php echo esc_attr($this->getFormId()) ?>" class="fdsus-form"><?php
         endif; ?>
             <table class="dls-sus-tasks <?php echo is_admin() ? 'wp-list-table widefat' : null; ?>" <?php if ($emailSimplified) :
                 ?>cellspacing="0" cellpadding="5" border="1"<?php
@@ -720,7 +753,7 @@ class TaskTable extends Base
             ?>
             <script type="text/javascript">
             document.addEventListener('DOMContentLoaded', function() {
-                const form = document.getElementById('sus_form');
+                const form = document.getElementById('<?php echo esc_js($this->getFormId()); ?>');
                 const selectAllCheckbox = document.getElementById('select-all-clear');
                 const checkboxes = document.querySelectorAll('.clear-checkbox');
 

@@ -34,6 +34,7 @@ class Capabilities extends Base
         add_action('fdsus_set_capabilities', array(&$this, 'addAllRolesAndCaps'), 10, 0);
         add_action('fdsus_settings_page_after_save', array(&$this, 'updateAfterSettingsSave'), 10, 5);
         add_action('fdsus_settings_page_after_reset', array(&$this, 'updateAfterSettingsReset'), 10, 3);
+        add_filter('map_meta_cap', array(&$this, 'denyViewerSheetEdit'), 10, 4);
 
         parent::__construct();
     }
@@ -62,7 +63,7 @@ class Capabilities extends Base
 
     /**
      * Strip the over-broad edit/delete/create primitives that were previously
-     * assigned to the Sign-up Sheet Viewer role, leaving only the read primitives.
+     * assigned to the Sign-up Sheet Viewer role.
      *
      * @return void
      */
@@ -77,7 +78,6 @@ class Capabilities extends Base
         $signupCaps = new CapabilitiesModel(SignupModel::POST_TYPE);
 
         $capsToRemove = array(
-            $sheetCaps->get('edit_posts'),
             $sheetCaps->get('delete_posts'),
             $signupCaps->get('edit_posts'),
             $signupCaps->get('create_posts'),
@@ -86,6 +86,44 @@ class Capabilities extends Base
         foreach ($capsToRemove as $cap) {
             $role->remove_cap($cap);
         }
+    }
+
+    /**
+     * Keep view-only users (the Viewer role or a clone of it) read-only on sheets they are the
+     * author of. Their edit_posts primitive, needed for the sheet list, would otherwise let
+     * them edit their own drafts.
+     *
+     * @param string[] $caps   Primitive capabilities required for the requested capability.
+     * @param string   $cap    Capability being checked.
+     * @param int      $userId
+     * @param array    $args   Context, with the post ID first for post capabilities.
+     *
+     * @return string[]
+     */
+    public function denyViewerSheetEdit($caps, $cap, $userId, $args)
+    {
+        if ($cap !== 'edit_post' || empty($args[0]) || get_post_type($args[0]) !== SheetModel::POST_TYPE) {
+            return $caps;
+        }
+
+        $sheetCaps = new CapabilitiesModel(SheetModel::POST_TYPE);
+        $signupCaps = new CapabilitiesModel(SignupModel::POST_TYPE);
+        if (
+            !user_can($userId, $sheetCaps->get('read_private_posts'))
+            || !user_can($userId, $signupCaps->get('read_private_posts'))
+        ) {
+            return $caps;
+        }
+
+        // Any sheet write capability means the user is more than a viewer
+        $writeCaps = array('create_posts', 'publish_posts', 'edit_published_posts', 'edit_others_posts', 'delete_posts');
+        foreach ($writeCaps as $writeCap) {
+            if (user_can($userId, $sheetCaps->get($writeCap))) {
+                return $caps;
+            }
+        }
+
+        return array('do_not_allow');
     }
 
     /**

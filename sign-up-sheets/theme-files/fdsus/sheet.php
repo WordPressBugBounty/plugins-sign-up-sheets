@@ -9,7 +9,7 @@
  * @subpackage  Sign_Up_Sheets
  * @see         https://www.fetchdesigns.com/sign-up-sheets-pro-overriding-templates-in-your-theme/
  * @since       2.2 (plugin version)
- * @version     1.0.2 (template file version)
+ * @version     1.0.3 (template file version)
  */
 
 if (!defined('ABSPATH')) {
@@ -23,7 +23,7 @@ if (!defined('ABSPATH')) {
 
 <?php if ($args['show_backlink']) : ?>
     <p class="dls-sus-backlink">
-        <a href="<?php echo esc_url(remove_query_arg(array('sheet_id', 'task_id'), $_SERVER['REQUEST_URI'])); ?>">
+        <a href="<?php echo fdsus_esc_url(fdsus_request_url(array('sheet_id', 'task_id'))); ?>">
             <?php esc_attr_e('&laquo; View all', 'sign-up-sheets'); ?>
         </a>
     </p>

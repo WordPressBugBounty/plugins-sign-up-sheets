@@ -101,6 +101,19 @@ class TaskBase extends Base
     }
 
     /**
+     * Generate a unique post slug for a new task
+     *
+     * Task slugs are never used in URLs. A unique one stops WordPress from querying "-2", "-3", etc.
+     * against every earlier task with the same title.
+     *
+     * @return string
+     */
+    public static function generateSlug(): string
+    {
+        return 'task-' . wp_generate_uuid4();
+    }
+
+    /**
      * Get single task
      *
      * @param int|WP_Post $id task id or object
@@ -149,6 +162,7 @@ class TaskBase extends Base
 
         $my_post = array(
             'post_title'  => $cleanFields['title'],
+            'post_name'   => self::generateSlug(),
             'post_type'   => self::POST_TYPE,
             'post_status' => 'publish',
             'post_parent' => $sheetId,
@@ -240,22 +254,6 @@ class TaskBase extends Base
             return new WP_Error('spots_less_than_signups', 'Could not update the number of people needed on task "' . $cleanFields['title'] . '" to be "' . $cleanFields['qty'] . '" because the number of signups is already "' . $signup_count . '".  You will need to clear spots before adjusting this number.');
         }
 
-        $myPost = array(
-            'ID' => $this->ID,
-            'post_title' => $cleanFields['title'],
-        );
-        $task_id = wp_update_post($myPost, true);
-        if (is_wp_error($task_id)) {
-            return new WP_Error(
-                'update_task_err',
-                sprintf(
-                    /* translators: %s is replaced with the task title */
-                    esc_html__('Error updating the task "%s"', 'sign-up-sheets'),
-                    $cleanFields['title']
-                ) . (Settings::isDetailedErrors() ? '.. ' . print_r($task_id->get_error_message(), true) : '')
-            );
-        }
-
         // Allowed non-custom meta fields
         $meta['qty'] = $cleanFields['qty'];
         $meta['date'] = $cleanFields['date'];
@@ -273,11 +271,61 @@ class TaskBase extends Base
          */
         $meta = apply_filters('fdsus_meta_before_update_task', $meta, $cleanFields, $this->post_parent);
 
+        // Re-saving an unchanged task would still run every save_post hook, once per task on each sheet save
+        $task_id = $this->ID;
+        if ($this->hasChanges($cleanFields['title'], $meta)) {
+            $myPost = array(
+                'ID' => $this->ID,
+                'post_title' => $cleanFields['title'],
+            );
+            $task_id = wp_update_post($myPost, true);
+            if (is_wp_error($task_id)) {
+                return new WP_Error(
+                    'update_task_err',
+                    sprintf(
+                        /* translators: %s is replaced with the task title */
+                        esc_html__('Error updating the task "%s"', 'sign-up-sheets'),
+                        $cleanFields['title']
+                    ) . (Settings::isDetailedErrors() ? '.. ' . print_r($task_id->get_error_message(), true) : '')
+                );
+            }
+        }
+
         foreach ($meta as $k => $v) {
-            update_post_meta($this->ID, Id::PREFIX . '_' . $k, $v);
+            // Stored meta reads back as a string, so an int would be rewritten even when unchanged
+            update_post_meta($this->ID, Id::PREFIX . '_' . $k, is_int($v) ? (string)$v : $v);
         }
 
         return $task_id;
+    }
+
+    /**
+     * Do the submitted values differ from the stored task?
+     *
+     * Sort order is ignored so that moving one row does not re-save every task after it.
+     *
+     * @param string               $title Slashed title
+     * @param array<string, mixed> $meta  Slashed meta values keyed without the prefix
+     *
+     * @return bool
+     */
+    private function hasChanges(string $title, array $meta): bool
+    {
+        $newTitle = wp_unslash((string)sanitize_post_field('post_title', $title, $this->ID, 'db'));
+        if ($newTitle !== get_post_field('post_title', $this->ID, 'raw')) {
+            return true;
+        }
+
+        unset($meta['sort']);
+        foreach ($meta as $k => $v) {
+            $old = get_post_meta($this->ID, Id::PREFIX . '_' . $k, true);
+            $new = wp_unslash($v);
+            if (is_array($new) || is_array($old) ? $new !== $old : (string)$new !== (string)$old) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
@@ -330,7 +378,7 @@ class TaskBase extends Base
         $parentSheet = $this->getSheet($post->post_parent);
         $sheetUsesTaskDates = false;
         $sheetDate = '';
-        if ($parentSheet) {
+        if ($parentSheet->isValid()) {
             $sheetUsesTaskDates = ((string)$parentSheet->dlssus_use_task_dates === 'true');
             $sheetDate = !empty($parentSheet->dlssus_date) ? (string)$parentSheet->dlssus_date : '';
         }
@@ -557,12 +605,12 @@ class TaskBase extends Base
         // Build the full URL first and escape last so no later call can re-decode it
         $rawUrl = add_query_arg(
             array('task_id' => $this->ID),
-            remove_query_arg(array('action', 'status', 'tasks', 'signups', 'remove_spot_task_id', '_susnonce'))
+            (string)fdsus_request_url(array('action', 'status', 'tasks', 'signups', 'remove_spot_task_id', '_susnonce'))
         ) . Settings::maybeGetSignUpLinkHash($this->post_parent);
 
         return sprintf(
             '<a href="%s" class="fdsus-signup-cta">%s</a>',
-            esc_url($rawUrl),
+            fdsus_esc_url($rawUrl),
             $linkText
         );
     }

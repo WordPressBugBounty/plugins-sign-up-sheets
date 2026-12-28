@@ -117,6 +117,72 @@ if (!function_exists('fdsus_esc_html')) {
     }
 }
 
+if (!function_exists('fdsus_esc_url')) {
+    /**
+     * Escape a URL for an HTML attribute and encode its square brackets so request-derived values
+     * can never be parsed as shortcode syntax by a later filter. URL counterpart of fdsus_esc_html().
+     * Use in place of esc_url() when printing a URL built from the current request.
+     *
+     * @since 2.4.3
+     *
+     * @param mixed $url
+     *
+     * @return string
+     */
+    function fdsus_esc_url($url)
+    {
+        return Id::encodeUrlBrackets(esc_url((string)$url));
+    }
+}
+
+if (!function_exists('fdsus_request_url')) {
+    /**
+     * Build a URL from the current request URI, optionally dropping query args
+     *
+     * The one place request URLs are built for output. The result is cleaned with esc_url_raw() and
+     * has all square brackets encoded (a request URI has no host to protect), so it can never be parsed as shortcode syntax. Still escape it
+     * with fdsus_esc_url() when printing it in HTML.
+     *
+     * @param string[] $removeArgs Query arg names to remove
+     *
+     * @return string|null Null when there is no request URI (e.g. CLI)
+     * @since 2.4.3
+     */
+    function fdsus_request_url(array $removeArgs = array())
+    {
+        if (!isset($_SERVER['REQUEST_URI']) || !is_string($_SERVER['REQUEST_URI'])) {
+            return null;
+        }
+
+        $url = wp_unslash($_SERVER['REQUEST_URI']);
+        if (!empty($removeArgs)) {
+            $url = remove_query_arg($removeArgs, $url);
+        }
+
+        return Id::encodeRequestUrlBrackets(esc_url_raw($url));
+    }
+}
+
+if (!function_exists('fdsus_nonce_field')) {
+    /**
+     * Nonce field markup for front-end forms, with the referer field bracket encoded
+     *
+     * wp_nonce_field() prints the raw request URI in its referer field, which a later filter could
+     * parse as shortcode syntax. Echo the return value.
+     *
+     * @since 2.4.3
+     *
+     * @param string $action Nonce action
+     * @param string $name   Nonce field name
+     *
+     * @return string
+     */
+    function fdsus_nonce_field($action, $name)
+    {
+        return Id::encodeShortcodeBrackets(wp_nonce_field($action, $name, true, false));
+    }
+}
+
 if (!function_exists('dlssus_has_sheet_date')) {
     /**
      * Does sheet have a sheet date set?
@@ -299,7 +365,8 @@ if (!function_exists('fdsus_back_to_sheet_url')) {
     /**
      * Get the URL to go back to the sheet from a task signup page
      *
-     * Cleaned with esc_url_raw(). Still escape it with esc_url() when printing it in HTML.
+     * Cleaned with esc_url_raw() and bracket encoded. Still escape it with fdsus_esc_url() when
+     * printing it in HTML.
      *
      * @param int $taskId
      *
@@ -308,7 +375,7 @@ if (!function_exists('fdsus_back_to_sheet_url')) {
      */
     function fdsus_back_to_sheet_url($taskId)
     {
-        $url = esc_url_raw(remove_query_arg(array('task_id', 'signup_id', 'redirect_to')));
+        $url = (string)fdsus_request_url(array('task_id', 'signup_id', 'redirect_to'));
 
         /**
          * Filter Back to Sheet URL
@@ -316,7 +383,10 @@ if (!function_exists('fdsus_back_to_sheet_url')) {
          * @param string $url
          * @param int    $taskId
          */
-        return apply_filters('fdsus_back_to_sheet_url', $url, $taskId);
+        $url = apply_filters('fdsus_back_to_sheet_url', $url, $taskId);
+
+        // Encode last so a filter (e.g. Pro's add_query_arg) cannot reintroduce raw brackets
+        return Id::encodeUrlBrackets($url);
     }
 }
 
@@ -324,7 +394,8 @@ if (!function_exists('fdsus_current_url')) {
     /**
      * Current URL
      *
-     * Cleaned with esc_url_raw(). Still escape it with esc_url() when printing it in HTML.
+     * Cleaned with esc_url_raw() and bracket encoded. Still escape it with fdsus_esc_url() when
+     * printing it in HTML.
      *
      * @return string|null
      * @since 2.2

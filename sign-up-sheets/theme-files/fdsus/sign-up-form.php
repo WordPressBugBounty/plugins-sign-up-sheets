@@ -9,7 +9,7 @@
  * @subpackage  Sign_Up_Sheets
  * @see         https://www.fetchdesigns.com/sign-up-sheets-pro-overriding-templates-in-your-theme/
  * @since       2.2 (plugin version)
- * @version     1.3.0 (template file version)
+ * @version     1.3.1 (template file version)
  */
 
 if (!defined('ABSPATH')) {
@@ -32,7 +32,7 @@ extract($args);
 dlssus_get_template_part((fdsus_is_pro() ? 'pro/' : '') . 'fdsus/sign-up-form-header', null, true, $args);
 ?>
 
-<form id="fdsus-signup-form" name="dls-sus-signup-form" method="post" action="<?php echo esc_url(fdsus_current_url() . $signup_link_hash); ?>" class="dls-sus-signup-form">
+<form id="fdsus-signup-form" name="dls-sus-signup-form" method="post" action="<?php echo fdsus_esc_url(fdsus_current_url() . $signup_link_hash); ?>" class="dls-sus-signup-form">
     <p>
         <label for="signup_firstname" class="signup_firstname">
             <?php esc_html_e('First Name', 'sign-up-sheets'); ?>
@@ -163,7 +163,7 @@ dlssus_get_template_part((fdsus_is_pro() ? 'pro/' : '') . 'fdsus/sign-up-form-he
 
     <p class="submit">
         <input type="hidden" name="action" value="signup"/>
-        <?php wp_nonce_field('fdsus_signup_submit', 'signup_nonce') ?>
+        <?php echo fdsus_nonce_field('fdsus_signup_submit', 'signup_nonce'); ?>
         <?php if (!fdsus_is_honeypot_disabled()) : ?>
             <input type="hidden" name="website" id="dlssus-website" value="" />
         <?php endif; ?>
@@ -176,7 +176,7 @@ dlssus_get_template_part((fdsus_is_pro() ? 'pro/' : '') . 'fdsus/sign-up-form-he
                value="<?php echo esc_html($submit_button_text); ?>"/>
         <?php if (!is_admin() && !empty($go_back_url)) : ?>
             <?php esc_html_e('or', 'sign-up-sheets'); ?>
-            <a href="<?php echo esc_url($go_back_url); ?>" class="dls-sus-backlink-from-task">
+            <a href="<?php echo fdsus_esc_url($go_back_url); ?>" class="dls-sus-backlink-from-task">
                 <?php esc_html_e('&laquo; go back to the Sign-Up Sheet', 'sign-up-sheets'); ?>
             </a>
         <?php endif; ?>

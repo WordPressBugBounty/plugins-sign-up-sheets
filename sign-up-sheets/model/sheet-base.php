@@ -323,6 +323,7 @@ class SheetBase extends Base
             $taskPostArray = $this->objectToArray($task->getData());
             $this->cleanBeforeCopy($taskPostArray);
             $taskPostArray['post_parent'] = $newSheetId;
+            $taskPostArray['post_name'] = TaskBase::generateSlug();
             $newTaskId = wp_insert_post($taskPostArray, true);
             if (is_wp_error($newTaskId)) {
                 foreach ($postsAdded as $postId) {
@@ -379,15 +380,53 @@ class SheetBase extends Base
          */
         $excludedKeys = (array)apply_filters('fdsus_copy_sheet_excluded_meta_keys', $excludedKeys, $origPostId, $destPostId);
 
-        $metaFields = get_post_custom($origPostId);
+        // Without a key, get_post_meta() returns the values as stored
+        $metaFields = array_filter((array)get_post_meta($origPostId), function ($key) use ($excludedKeys) {
+            return !in_array($key, $excludedKeys, true);
+        }, ARRAY_FILTER_USE_KEY);
+
+        // Replace anything hooks already added to the new post. All deletes run first because
+        // the database matches keys case-insensitively.
+        foreach (array_keys($metaFields) as $key) {
+            delete_post_meta($destPostId, wp_slash($key));
+        }
+
+        global $wpdb;
         foreach ($metaFields as $key => $values) {
-            if (in_array($key, $excludedKeys, true)) {
-                continue;
-            }
             foreach ($values as $value) {
-                update_post_meta($destPostId, $key, $value);
+                $data = Utils::safeMaybeUnserialize($value);
+                $isUnreadable = $data === false && $value !== serialize(false) && is_serialized($value);
+                if ($isUnreadable || $this->containsObject($data)) {
+                    // The meta functions can't write these faithfully, so copy the stored string
+                    $wpdb->insert($wpdb->postmeta, array('post_id' => $destPostId, 'meta_key' => $key, 'meta_value' => $value));
+                    wp_cache_delete($destPostId, 'post_meta');
+                    continue;
+                }
+                // The meta functions expect slashed input
+                add_post_meta($destPostId, wp_slash($key), wp_slash($data));
             }
         }
+    }
+
+    /**
+     * Whether a value is, or has nested within it, an object
+     *
+     * @param mixed $data
+     *
+     * @return bool
+     */
+    private function containsObject($data)
+    {
+        if (!is_array($data)) {
+            return is_object($data);
+        }
+        foreach ($data as $item) {
+            if ($this->containsObject($item)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
@@ -699,7 +738,7 @@ class SheetBase extends Base
      */
     public function __isset($name)
     {
-        if (!property_exists($this->wpPost, $name)) {
+        if (!is_object($this->wpPost) || !property_exists($this->wpPost, $name)) {
             return false;
         }
 

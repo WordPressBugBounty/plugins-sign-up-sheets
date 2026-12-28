@@ -19,7 +19,6 @@ use FDSUS\Model\MetaBoxes as MetaBoxesModel;
 use FDSUS\Model\Settings;
 use FDSUS\Model\Sheet as SheetModel;
 use FDSUS\Model\Signup as SignupModel;
-use FDSUS\Model\SignupCollection as SignupCollection;
 use FDSUS\Model\Task as TaskModel;
 use WP_Post;
 use WP_Query;
@@ -32,8 +31,9 @@ class Sheet extends PostTypeBase
      *
      * Must stay above core's do_shortcode (11) so sign-up data rendered in the table is never parsed as
      * shortcode syntax. 12 matches wp_filter_content_tags, which core also runs after do_shortcode.
-     * The Gutenberg block renders earlier (do_blocks, 9), so its output is still scanned by do_shortcode
-     * and relies on each printed value being bracket encoded.
+     * The Gutenberg block renders earlier (do_blocks, 9). Block::renderBlock() returns the shortcode string
+     * for core's later do_shortcode pass instead of rendering it, so block output is never rescanned.
+     * Printed values are still bracket encoded (fdsus_esc_html(), fdsus_esc_url()) as defense in depth.
      */
     public const THE_CONTENT_PRIORITY = 12;
 
@@ -42,6 +42,9 @@ class Sheet extends PostTypeBase
 
     /** @var Capabilities  */
     protected $sheetCaps;
+
+    /** @var bool Whether the sign-up success notice was already added for the current request */
+    private $isSuccessNoticeAdded = false;
 
     public function __construct()
     {
@@ -57,7 +60,9 @@ class Sheet extends PostTypeBase
         add_filter('next_post_link', array(&$this, 'maybeHidePostNavigationLink'));
         add_filter('previous_post_link', array(&$this, 'maybeHidePostNavigationLink'));
         add_action('gdlr_core_print_page_builder', array(&$this, 'goodlayersWorkaround'), 10, 0);
+        add_action('before_delete_post', array(&$this, 'cleanupSheetDeletion'), 10, 2);
         add_action('wp', array(&$this, 'maybeAddSheetNotices'), 0);
+        add_action('fdsus_before_sheet_shortcode_output', array(&$this, 'maybeAddSignupSuccessNotice'));
         add_filter('bulk_actions-edit-' . SheetModel::POST_TYPE, array(&$this, 'modifyBulkActions'), 10, 1);
         add_filter('use_block_editor_for_post_type', array(&$this, 'disableBlockEditor'), 10, 2);
 
@@ -164,9 +169,12 @@ class Sheet extends PostTypeBase
         // Only these may be updated or deleted; a submitted id outside this set
         // is either another sheet's task or an unrelated post and must be rejected.
         $validTaskIds = array();
+        // Reused below so each task and its sign-ups are only loaded once
+        $tasksById = array();
         if (!empty($prevTasks) && is_array($prevTasks)) {
             foreach ($prevTasks as $task) {
                 $validTaskIds[] = (string) $task->ID;
+                $tasksById[(string) $task->ID] = $task;
             }
         }
 
@@ -198,8 +206,6 @@ class Sheet extends PostTypeBase
 
             if ($isNewRow) {
                 $data['id'] = '';
-            } else {
-                $submittedTaskIds[] = $submittedId;
             }
 
             $data['sort'] = $i;
@@ -207,19 +213,19 @@ class Sheet extends PostTypeBase
                 $data['title'] = wp_kses_post((string)$data['title']);
             }
             if (empty($data['title'])) {
-                if (!empty($data['id'])) {
-                    $toProcess['delete'][] = $data['id']; // Delete if title is empty
-                }
-                continue;
-            } elseif (empty($data['id'])) {
+                continue; // Left out of $submittedTaskIds so it gets the same checks as a removed row
+            }
+            if (!$isNewRow) {
+                $submittedTaskIds[] = $submittedId;
+            }
+
+            if (empty($data['id'])) {
                 $toProcess['add'][] = $data;
             } else {
                 $toProcess['update'][] = $data;
                 // Check if qty was reduced
                 if ($data['task_row_type'] != 'header') {
-                    $signupCollection = new SignupCollection();
-                    $signups = $signupCollection->getByTask($data['id']);
-                    $signupCount = count($signups);
+                    $signupCount = count($tasksById[$submittedId]->getSignups());
 
                     if ($signupCount > $data['qty']) {
                         $err++;
@@ -285,7 +291,7 @@ class Sheet extends PostTypeBase
         foreach ($toProcess['update'] as $data) {
             // Disable/Re-enable filter to avoid infinite recursion
             remove_filter(current_filter(), array(&$this, __FUNCTION__));
-            $taskModel = new TaskModel((int)$data['id']);
+            $taskModel = $tasksById[(string)$data['id']];
             $result = $taskModel->update($data);
             add_filter(current_filter(), array(&$this, __FUNCTION__), 10, 4);
 
@@ -308,6 +314,62 @@ class Sheet extends PostTypeBase
         }
 
         return true;
+    }
+
+    /**
+     * Delete the tasks and sign-ups of a sheet that is being permanently deleted
+     *
+     * Registered on every request, since sheets are also deleted by WP-Cron, WP-CLI, and other code.
+     * Runs before the sheet is removed so that an interrupted delete can be retried.
+     *
+     * @param int     $postId
+     * @param WP_Post $post
+     */
+    public function cleanupSheetDeletion($postId, $post)
+    {
+        if (!$post instanceof WP_Post || $post->post_type !== SheetModel::POST_TYPE) {
+            return;
+        }
+
+        $taskIds = $this->getChildIds(TaskModel::POST_TYPE, array($postId));
+        if (empty($taskIds)) {
+            return;
+        }
+
+        $signupModel = new SignupModel();
+        foreach ($this->getChildIds(SignupModel::POST_TYPE, $taskIds) as $signupId) {
+            $signupModel->delete($signupId, false);
+        }
+
+        $taskModel = new TaskModel();
+        foreach ($taskIds as $taskId) {
+            $taskModel->delete($taskId);
+        }
+    }
+
+    /**
+     * Get the IDs of child posts of every status
+     *
+     * Queries the database directly so that filters on WP_Query cannot hide posts from the cleanup.
+     *
+     * @param string $postType
+     * @param int[]  $parentIds
+     *
+     * @return int[]
+     */
+    private function getChildIds($postType, $parentIds)
+    {
+        global $wpdb;
+
+        $placeholders = implode(',', array_fill(0, count($parentIds), '%d'));
+        $ids = $wpdb->get_col(
+            $wpdb->prepare(
+                "SELECT ID FROM {$wpdb->posts} WHERE post_type = %s AND post_parent IN ({$placeholders})",
+                array_merge(array($postType), array_map('intval', $parentIds))
+            )
+        );
+
+        return array_map('intval', $ids);
     }
 
     /**
@@ -511,11 +573,31 @@ class Sheet extends PostTypeBase
      */
     public function maybeAddSheetNotices()
     {
-        // Skip if not a sheet post type and doesn't have a shortcode
+        $this->isSuccessNoticeAdded = false;
+
+        // Skip if not a sheet post type and doesn't embed a sheet by shortcode or block
         if (
             (get_post_type() != SheetModel::POST_TYPE || !is_singular() || !is_main_query())
             && !has_shortcode(get_the_content(), 'sign_up_sheet')
+            && !has_block('sign-up-sheets/sheet')
         ) {
+            return;
+        }
+
+        $this->maybeAddSignupSuccessNotice();
+    }
+
+    /**
+     * Add the success notice after a sign-up, once per request
+     *
+     * Also runs when the sheet shortcode renders, which covers embeds that the post content check in
+     * maybeAddSheetNotices() cannot see, such as synced patterns, templates and widgets.
+     *
+     * @return void
+     */
+    public function maybeAddSignupSuccessNotice()
+    {
+        if ($this->isSuccessNoticeAdded) {
             return;
         }
 
@@ -529,6 +611,8 @@ class Sheet extends PostTypeBase
             if (empty($_GET['_susnonce']) || !wp_verify_nonce($_GET['_susnonce'], 'signup-success-' . $_GET['signups'] . '-tasks-' . $_GET['tasks'])) {
                 return;
             }
+
+            $this->isSuccessNoticeAdded = true;
 
             $signupIds = array_map('intval', explode(',', $_GET['signups']));
             $taskIds = array_map('intval', explode(',', $_GET['tasks']));

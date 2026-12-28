@@ -38,6 +38,48 @@ class Capabilities
     }
 
     /**
+     * Can the current user view the sign-ups on every sheet without being able to edit them?
+     *
+     * @return bool
+     */
+    public static function currentUserCanViewAllSignups()
+    {
+        $sheetCaps = new self(Sheet::POST_TYPE);
+        $signupCaps = new self(Signup::POST_TYPE);
+
+        return current_user_can($sheetCaps->get('read_private_posts'))
+            && current_user_can($signupCaps->get('read_private_posts'));
+    }
+
+    /**
+     * Can the current user view a sheet's sign-ups? Never use this to authorize a change.
+     *
+     * @param int $sheetId
+     *
+     * @return bool
+     */
+    public static function currentUserCanViewSignups($sheetId)
+    {
+        $sheetCaps = new self(Sheet::POST_TYPE);
+
+        return current_user_can($sheetCaps->get('edit_post'), $sheetId) || self::currentUserCanViewAllSignups();
+    }
+
+    /**
+     * Capability to register sign-up viewing admin pages with
+     *
+     * @return string
+     */
+    public static function getViewSignupsMenuCap()
+    {
+        $signupCaps = new self(Signup::POST_TYPE);
+
+        return current_user_can($signupCaps->get('edit_posts'))
+            ? $signupCaps->get('edit_posts')
+            : $signupCaps->get('read_private_posts');
+    }
+
+    /**
      * Set capabilities
      *
      * @return void

@@ -82,10 +82,10 @@ class SignupFormInitialValues
         /**
          * Filter for initial values of sign-up form fields
          *
-         * Values are not guaranteed to be escaped. Core fields are bracket-encoded after this filter runs, but
-         * callbacks that add or read other keys must escape (esc_attr/esc_html) and encode square brackets
-         * (e.g. Id::encodeShortcodeBrackets()) wherever they print a value, since the sign-up form output can
-         * pass through the_content shortcode processing.
+         * Values are not guaranteed to be escaped, so escape them (esc_attr/esc_html) wherever they are printed.
+         * After this filter runs, square brackets are encoded in every string value, including strings nested in
+         * arrays, since the sign-up form output can pass through the_content shortcode processing. To compare a
+         * returned value against a raw one (e.g. an option key), pass both through Id::encodeShortcodeBrackets().
          *
          * The $formPost argument is already unslashed, so callbacks must not call wp_unslash() on it again.
          *
@@ -116,13 +116,23 @@ class SignupFormInitialValues
             }
         }
 
-        // Single encoding point for the core fields, after every source (record, POST, filters, profile)
-        foreach (array('firstname', 'lastname', 'email', 'phone', 'address', 'city', 'state', 'zip') as $key) {
-            if (isset($initial[$key]) && is_string($initial[$key])) {
-                $initial[$key] = Id::encodeShortcodeBrackets($initial[$key]);
-            }
+        // Single encoding point for all values, after every source (record, POST, filters, profile)
+        return $this->encodeBracketsDeep($initial);
+    }
+
+    /**
+     * Encode square brackets in a string, or in every string nested within an array. Other types are unchanged.
+     *
+     * @param mixed $value
+     *
+     * @return mixed
+     */
+    private function encodeBracketsDeep($value)
+    {
+        if (is_array($value)) {
+            return array_map(array($this, 'encodeBracketsDeep'), $value);
         }
 
-        return $initial;
+        return is_string($value) ? Id::encodeShortcodeBrackets($value) : $value;
     }
 }

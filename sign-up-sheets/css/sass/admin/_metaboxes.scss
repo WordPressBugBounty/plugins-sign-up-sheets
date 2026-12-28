@@ -104,13 +104,14 @@
     min-height: 30px;
   }
 
-  #dlssus_sheet-tasks-meta tr.dlsmb-repeater-dlssus_tasks-row td .dlsmb-main-label-mobile {
-    display: block !important;
-    margin-bottom: 10px;
-    font-weight: bold;
+  // These cells only hold hidden inputs
+  #dlssus_sheet-tasks-meta td.dlsmb-repeater-cell-dlssus_tasks-id,
+  #dlssus_sheet-tasks-meta td.dlsmb-repeater-cell-dlssus_tasks-task_row_type {
+    display: none;
   }
 
-  .dlsmb-field-type-repeater LABEL.dlsmb-main-label {
+  // The ID is needed to override the meta box library stylesheet, which loads later
+  #dlssus_sheet-tasks-meta LABEL.dlsmb-main-label {
     display: block;
     font-weight: bold;
     margin-bottom: .6em;

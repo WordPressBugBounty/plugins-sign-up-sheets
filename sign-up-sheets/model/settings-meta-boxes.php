@@ -313,6 +313,15 @@ class SettingsMetaBoxes
                     'pro'   => true,
                 ),
                 array(
+                    'label'     => esc_html__('Spot Lock limit per network', 'sign-up-sheets'),
+                    'name'      => 'fdsus_spot_lock_max_per_ip',
+                    'type'      => 'number',
+                    'note'      => esc_html__('Maximum spots that visitors sharing one network (IP address) can hold at the same time. Defaults to 20 if left blank. Enter 0 for no limit. Visitors over the limit can still sign up, but their spot is not held.', 'sign-up-sheets'),
+                    'order'     => 81,
+                    'pro'       => true,
+                    'show_when' => array('dls_sus_spot_lock' => 'true'),
+                ),
+                array(
                     'label' => esc_html__('Hide self-removal from Sign-up Sheet', 'sign-up-sheets'),
                     'name'  => 'dls_sus_hide_removal',
                     'type'  => 'checkbox',

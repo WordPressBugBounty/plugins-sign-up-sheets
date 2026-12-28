@@ -248,7 +248,8 @@ class MetaBoxes
      */
     public function flushPreviewTransientOnSave($postId, $post)
     {
-        if (!isset($post->ID)) {
+        // Previews are only captured for this meta box's post types
+        if (!isset($post->ID) || !in_array($post->post_type, (array)$this->meta_box['post_type'])) {
             return;
         }
         delete_transient($this->buildPreviewTransientKey($postId));

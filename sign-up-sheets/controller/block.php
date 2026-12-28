@@ -60,12 +60,18 @@ class Block
 
     /**
      * Server-side render callback for the sign-up-sheets/sheet block.
-     * Builds and executes the [sign_up_sheet] shortcode from block attributes
+     * Builds the [sign_up_sheet] shortcode from block attributes and renders it,
      * so the editor can display a live preview via ServerSideRender.
+     *
+     * When a later do_shortcode pass is queued on the filter currently running (the_content,
+     * widget_block_content), the shortcode string is returned unrendered so core's own pass runs
+     * it and never rescans the output. Rendering here would hand the output to that pass, which
+     * parses any raw square brackets in it as shortcodes.
      *
      * @param array $attributes Block attributes.
      *
-     * @return string Rendered shortcode output.
+     * @return string Rendered shortcode output, or the shortcode itself when core renders it later.
+     * @see Block::isShortcodePassPending()
      */
     public function renderBlock($attributes)
     {
@@ -101,6 +107,28 @@ class Block
 
         $shortcode .= ']';
 
+        if ($this->isShortcodePassPending()) {
+            return $shortcode;
+        }
+
         return do_shortcode($shortcode);
+    }
+
+    /**
+     * Whether core's do_shortcode() is hooked later on the filter that is running right now
+     *
+     * @return bool
+     */
+    private function isShortcodePassPending(): bool
+    {
+        $hook = current_filter();
+        if ($hook === '' || empty($GLOBALS['wp_filter'][$hook]) || !($GLOBALS['wp_filter'][$hook] instanceof \WP_Hook)) {
+            return false;
+        }
+
+        $shortcodePriority = has_filter($hook, 'do_shortcode');
+        $currentPriority = $GLOBALS['wp_filter'][$hook]->current_priority();
+
+        return $shortcodePriority !== false && $currentPriority !== false && $shortcodePriority > $currentPriority;
     }
 }

@@ -41,9 +41,10 @@ class Roles
      * The capability model is intentionally all-or-nothing. Administrators, the Sign-up Sheet
      * Manager role and any role chosen in the dls_sus_roles setting receive every sheet and
      * sign-up primitive capability, including edit_others_* and read_private_*. The Sign-up
-     * Sheet Viewer role only gets read and read_private_*. Handlers still check object-level
-     * capabilities (edit_post, delete_post, read_post) as defense in depth for custom roles
-     * built outside this method, such as through the fdsus_roles_and_caps filter.
+     * Sheet Viewer role only gets read, read_private_* and the sheet edit_posts, which core
+     * requires for the All Sheets list. Handlers still check object-level capabilities
+     * (edit_post, delete_post, read_post) as defense in depth for custom roles built outside
+     * this method, such as through the fdsus_roles_and_caps filter.
      *
      * @return array
      */
@@ -73,6 +74,8 @@ class Roles
         $this->rolesAndCaps['signup_sheet_manager'] = array_merge(array('read'), $allCaps);
         $this->rolesAndCaps['signup_sheet_viewer'] = array(
             'read',
+            // Required for the All Sheets list. Editing own sheets is blocked by Capabilities::denyViewerSheetEdit()
+            $sheetCaps->get('edit_posts'),
             $sheetCaps->get('read_private_posts'),
             $signupCaps->get('read_private_posts'),
         );

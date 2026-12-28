@@ -611,7 +611,8 @@ class SignUpForm extends Base
      */
     protected function buildSuccessRedirectUrl($successTaskIds, $successSignupIds)
     {
-        $currentUrl = remove_query_arg(array('task_id', 'action', 'signups', 'remove_spot_task_id', 'signup_task_ids', '_susnonce'));
+        // Cast because there is no request URI outside a web request
+        $currentUrl = (string)fdsus_request_url(array('task_id', 'action', 'signups', 'remove_spot_task_id', 'signup_task_ids', '_susnonce'));
         $currentUrl = add_query_arg(
             array('action' => 'signup', 'status' => 'success', 'tasks' => implode(',', $successTaskIds), 'signups' => implode(',', $successSignupIds)),
             $currentUrl
@@ -635,6 +636,7 @@ class SignUpForm extends Base
          */
         $currentUrl = apply_filters('fdsus_signup_success_redirect_url', $currentUrl, $successSignupIds, $successTaskIds);
 
-        return $currentUrl;
+        // Encode last because add_query_arg() (here and in filters) can decode encoded brackets in query keys
+        return Id::encodeRequestUrlBrackets($currentUrl);
     }
 }

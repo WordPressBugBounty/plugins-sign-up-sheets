@@ -118,6 +118,13 @@ class SignUpSheet extends Base
 
         $this->addCssAndJsToSignUp();
 
+        /**
+         * Fires before the [sign_up_sheet] shortcode, also used by the Sign-up Sheet block, builds its output
+         *
+         * @since 2.4.3
+         */
+        do_action('fdsus_before_sheet_shortcode_output');
+
         $args = array(
             'show_backlink' => false,
             'list_title'    => $list_title,

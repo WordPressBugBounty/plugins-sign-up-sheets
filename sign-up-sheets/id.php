@@ -84,6 +84,41 @@ if (!class_exists('\\' . __NAMESPACE__ . '\Id')) :
         }
 
         /**
+         * Encode square brackets in the path and query of an already-escaped URL so it can never be
+         * parsed as shortcode syntax by a later the_content filter. A bracketed IPv6 host is left alone.
+         *
+         * @param string $url Escaped URL
+         *
+         * @return string
+         * @since 2.4.3
+         */
+        public static function encodeUrlBrackets($url): string
+        {
+            $url = (string)$url;
+            $authority = '';
+            if (preg_match('#^(?:[a-z][a-z0-9+.\-]*:)?//[^/?\#]*#i', $url, $matches)) {
+                $authority = $matches[0];
+                $url = substr($url, strlen($authority));
+            }
+
+            return $authority . str_replace(array('[', ']'), array('%5B', '%5D'), $url);
+        }
+
+        /**
+         * Encode every square bracket in a request URI (path and query). Unlike encodeUrlBrackets() it
+         * never treats a leading "//" as a host, because a request URI has no host to protect.
+         *
+         * @param string $url Request URI or relative URL
+         *
+         * @return string
+         * @since 2.4.3
+         */
+        public static function encodeRequestUrlBrackets($url): string
+        {
+            return str_replace(array('[', ']'), array('%5B', '%5D'), (string)$url);
+        }
+
+        /**
          * Cache-busting version for a bundled asset, based on its filemtime instead of a hardcoded
          * plugin version that only changes on release (which leaves stale assets cached in dev).
          *
@@ -147,7 +182,7 @@ if (!class_exists('\\' . __NAMESPACE__ . '\Id')) :
          * are client controlled, so they are only read when a site behind a trusted
          * proxy opts in through the `fdsus_client_ip_trusted_headers` filter.
          *
-         * Not used by the plugin itself, kept for extensions.
+         * Used by the Pro Spot Lock per-network limit, and available to extensions.
          *
          * @return string|null
          */
@@ -157,8 +192,10 @@ if (!class_exists('\\' . __NAMESPACE__ . '\Id')) :
              * Filter the $_SERVER keys checked for the client IP before REMOTE_ADDR
              *
              * Only add headers that your own reverse proxy or load balancer sets.
+             * The left-most address of a list is used, so only trust a list header
+             * such as HTTP_X_FORWARDED_FOR when the proxy overwrites it.
              *
-             * @param string[] $headers e.g. array('HTTP_X_FORWARDED_FOR')
+             * @param string[] $headers e.g. array('HTTP_CF_CONNECTING_IP')
              */
             $trustedHeaders = apply_filters('fdsus_client_ip_trusted_headers', array());
             $serverVars = array_merge(
